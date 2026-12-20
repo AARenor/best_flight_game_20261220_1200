@@ -26,10 +26,17 @@ function startFlight() {
   world.state.screen = SCREEN.PLAY;
   input.reset();
   audio.start();
-  announce('Sortie launched. Charge three beacons, then land on runway 09.');
+  announce(world.state.contract.name + ' launched. Deliver the manifest, then land on runway 27.');
 }
 function handleActions(actions) {
   if (actions.restart) { startFlight(); return; }
+  if (actions.mission1 || actions.mission2 || actions.mission3) {
+    const selected = actions.mission1 ? 0 : actions.mission2 ? 1 : 2;
+    world.state.selectedMission = selected;
+    world.reset();
+    announce(world.state.contract.name + ' selected. Press Enter to launch.');
+    return;
+  }
   if (actions.pause) {
     if (world.state.screen === SCREEN.PLAY) world.state.screen = SCREEN.PAUSED;
     else if (world.state.screen === SCREEN.PAUSED) world.state.screen = SCREEN.PLAY;
@@ -46,7 +53,7 @@ function handleEvents(events) {
     if (event === 'win') {
       best = Math.max(best, world.state.score);
       try { window.localStorage.setItem(BEST_KEY, String(best)); } catch { /* storage is optional */ }
-      announce('Corridor complete. Landing grade ' + world.state.landingGrade + '.');
+      announce('Contract complete. Landing grade ' + world.state.landingGrade + '.');
     }
     if (event === 'crash') announce(world.state.overReason + '. Press R or Enter to retry.');
   }
@@ -64,11 +71,11 @@ function frame(now) {
     }
   } else accumulator = 0;
   renderer.draw(world.state);
-  audio.update(world.state.plane.throttle, world.state.plane.speed, world.state.screen === SCREEN.PLAY);
+  audio.update(world.state.plane.throttle, world.state.plane.speed, world.state.screen === SCREEN.PLAY, world.state.weather.wind);
   requestAnimationFrame(frame);
 }
-window.__aerolithStatus = () => flightStatus(world.state);
-window.__aerolith = { world, startFlight, renderer };
+window.__emberpostStatus = () => flightStatus(world.state);
+window.__emberpost = { world, startFlight, renderer };
 if (shot) {
   stageShot(shot, world);
   renderer.draw(world.state);
@@ -80,6 +87,6 @@ if (shot) {
   });
 } else {
   renderer.draw(world.state);
-  announce('AEROLITH ready. Press Enter or click to launch.');
+  announce('EMBERPOST ready. Press Enter or click to launch.');
   requestAnimationFrame(frame);
 }

@@ -2,12 +2,12 @@
 export function createCamera(state, width, height) {
   const plane = state.plane;
   return {
-    x: plane.x * 0.32,
-    y: plane.y + 92,
-    z: plane.z - 330,
+    x: plane.x * 0.28,
+    y: plane.y + 96,
+    z: plane.z - 340,
     width, height,
-    horizon: height * 0.42,
-    focal: 760
+    horizon: height * 0.41,
+    focal: 780
   };
 }
 export function project(camera, point) {

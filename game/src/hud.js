@@ -1,4 +1,4 @@
-// Flight instruments, mission cards and screen-state overlays.
+// Flight instruments, contract cards and screen-state overlays.
 import { PALETTE, RUNWAY, SCREEN } from './config.js';
 import { formatNumber } from './random.js';
 import { drawAircraftIcon } from './aircraft.js';
@@ -51,36 +51,39 @@ function headingTape(ctx, state, width) {
   big(ctx, String(Math.round(heading)).padStart(3, '0') + '°', x + w / 2, y + 44, 18, PALETTE.cream, 'center');
 }
 function missionCard(ctx, state, x, y) {
-  panel(ctx, x, y, 260, 224, PALETTE.cyan);
-  label(ctx, 'RESCUE VECTOR // 07', x + 14, y + 23, PALETTE.cyan, 12);
-  label(ctx, state.missionComplete ? 'CORRIDOR OPEN' : 'CHARGE THREE BEACONS', x + 14, y + 43, PALETTE.cream, 11);
+  panel(ctx, x, y, 270, 252, PALETTE.cyan);
+  label(ctx, state.contract.code + ' // ' + state.contract.name, x + 14, y + 23, PALETTE.cyan, 12);
+  label(ctx, state.missionComplete ? 'RUNWAY 27 CLEARED' : state.contract.brief.toUpperCase(), x + 14, y + 42, PALETTE.cream, 9);
   state.rings.forEach((ring, index) => {
-    const yy = y + 70 + index * 39;
+    const yy = y + 70 + index * 43;
     ctx.strokeStyle = ring.collected ? PALETTE.cyan : PALETTE.gold; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.arc(x + 23, yy - 4, 9, 0, Math.PI * 2); ctx.stroke();
     if (ring.collected) { ctx.fillStyle = PALETTE.cyan; ctx.beginPath(); ctx.arc(x + 23, yy - 4, 5, 0, Math.PI * 2); ctx.fill(); }
-    label(ctx, '0' + (index + 1) + '  ' + (ring.collected ? 'ONLINE' : 'BEACON'), x + 42, yy, ring.collected ? PALETTE.cyan : PALETTE.cream, 11);
-    bar(ctx, x + 42, yy + 8, 188, ring.progress, ring.collected ? PALETTE.cyan : PALETTE.gold);
+    label(ctx, '0' + (index + 1) + '  ' + (ring.kind === 'fuel' ? 'FUEL CACHE' : 'RELIEF POD'), x + 42, yy, ring.collected ? PALETTE.cyan : PALETTE.cream, 10);
+    bar(ctx, x + 42, yy + 8, 198, ring.progress, ring.collected ? PALETTE.cyan : PALETTE.gold);
   });
   const r = state.rival;
-  label(ctx, r.disabled ? 'RIVAL // DISABLED' : 'RIVAL // NEXT ' + Math.max(0, 0.7 - r.attackTimer).toFixed(1) + ' S', x + 14, y + 196, r.disabled ? PALETTE.cyan : PALETTE.red, 10);
-  label(ctx, 'HOLD E NEAR RING · SPACE TO PULSE', x + 14, y + 214, PALETTE.muted, 9);
+  label(ctx, !r.active ? 'RIVAL // NOT ON THIS CONTRACT' : r.disabled ? 'RIVAL // DISABLED' : 'RIVAL // NEXT ' + Math.max(0, 0.7 - r.attackTimer).toFixed(1) + ' S', x + 14, y + 207, !r.active || r.disabled ? PALETTE.cyan : PALETTE.red, 10);
+  label(ctx, 'HOLD E TO DELIVER · SPACE TO PULSE', x + 14, y + 228, PALETTE.muted, 9);
+  label(ctx, 'WIND ' + state.weather.direction + '° / ' + Math.round(state.weather.wind) + ' KT', x + 14, y + 244, PALETTE.gold, 10);
 }
 function airframeCard(ctx, state, x, y) {
   const p = state.plane;
-  panel(ctx, x, y, 260, 224, p.hull < 50 ? PALETTE.red : PALETTE.gold);
-  label(ctx, 'AIRFRAME // KESTREL-S', x + 14, y + 23, PALETTE.gold, 12);
-  drawAircraftIcon(ctx, x + 58, y + 92, 0.72, p.hull);
+  panel(ctx, x, y, 270, 252, p.hull < 50 ? PALETTE.red : PALETTE.gold);
+  label(ctx, 'AIRFRAME // MULE-7', x + 14, y + 23, PALETTE.gold, 12);
+  drawAircraftIcon(ctx, x + 58, y + 91, 0.72, p.hull, p.cargo);
   label(ctx, 'HULL', x + 112, y + 57, PALETTE.muted, 10);
-  big(ctx, Math.round(p.hull) + '%', x + 238, y + 60, 22, p.hull < 50 ? PALETTE.red : PALETTE.cream, 'right');
-  bar(ctx, x + 112, y + 70, 126, p.hull / 100, p.hull < 50 ? PALETTE.red : PALETTE.cyan);
+  big(ctx, Math.round(p.hull) + '%', x + 248, y + 60, 22, p.hull < 50 ? PALETTE.red : PALETTE.cream, 'right');
+  bar(ctx, x + 112, y + 70, 136, p.hull / 100, p.hull < 50 ? PALETTE.red : PALETTE.cyan);
   label(ctx, 'FUEL', x + 112, y + 99, PALETTE.muted, 10);
-  big(ctx, Math.round(p.fuel) + '%', x + 238, y + 102, 22, PALETTE.cream, 'right');
-  bar(ctx, x + 112, y + 112, 126, p.fuel / 100, PALETTE.gold);
-  label(ctx, 'SOLAR SAIL', x + 112, y + 141, PALETTE.muted, 10);
-  bar(ctx, x + 112, y + 151, 126, p.sail / 100, PALETTE.cyan);
-  label(ctx, p.hull < 50 ? 'FAULT: LIFT ASYMMETRY' : 'SYSTEMS NOMINAL', x + 14, y + 190, p.hull < 50 ? PALETTE.red : PALETTE.cyan, 10);
-  label(ctx, 'THROTTLE ' + Math.round(p.throttle * 100) + '%  ·  ' + (state.missionComplete ? 'LANDING MODE' : 'CRUISE MODE'), x + 14, y + 211, PALETTE.muted, 9);
+  big(ctx, Math.round(p.fuel) + '%', x + 248, y + 102, 22, PALETTE.cream, 'right');
+  bar(ctx, x + 112, y + 112, 136, p.fuel / 100, PALETTE.gold);
+  label(ctx, 'PAYLOAD', x + 112, y + 141, PALETTE.muted, 10);
+  big(ctx, p.cargo * 18 + ' KG', x + 248, y + 144, 19, PALETTE.cream, 'right');
+  bar(ctx, x + 112, y + 153, 136, p.cargo / 3, PALETTE.orange);
+  label(ctx, p.hull < 50 ? 'FAULT: R GEAR BENT · PULLS RIGHT' : 'SYSTEMS NOMINAL · HIGH WING', x + 14, y + 190, p.hull < 50 ? PALETTE.red : PALETTE.cyan, 9);
+  label(ctx, 'MASS ' + p.cargo * 18 + ' KG · TURN ' + Math.round((1 - p.cargo * 0.07) * 100) + '%', x + 14, y + 211, PALETTE.muted, 9);
+  label(ctx, 'THROTTLE ' + Math.round(p.throttle * 100) + '%  ·  ' + (state.missionComplete ? 'LANDING MODE' : 'CRUISE MODE'), x + 14, y + 232, PALETTE.muted, 9);
 }
 function bottomInstruments(ctx, state, width, height) {
   const p = state.plane;
@@ -95,20 +98,20 @@ function bottomInstruments(ctx, state, width, height) {
   label(ctx, 'ALTITUDE // FEET', width - 250, y + 21, PALETTE.muted, 10);
   big(ctx, formatNumber(p.y * 8), width - 250, y + 65, 38, PALETTE.cream);
   label(ctx, 'FT', width - 74, y + 63, PALETTE.gold, 14);
-  label(ctx, 'RUNWAY 09  ·  ' + (Math.max(0, RUNWAY.z - p.z) / 10).toFixed(1) + ' KM', width - 250, y + 91, PALETTE.muted, 10);
+  label(ctx, 'RUNWAY 27  ·  ' + (Math.max(0, RUNWAY.z - p.z) / 10).toFixed(1) + ' KM', width - 250, y + 91, PALETTE.muted, 10);
   const gauges = [
     ['ALT', p.y / 265, String(Math.round(p.y * 8)), PALETTE.cyan],
     ['V/S', 0.5 + p.pitch, String(Math.round(-p.pitch * 900)), PALETTE.gold],
     ['FUEL', p.fuel / 100, Math.round(p.fuel) + '%', PALETTE.gold],
     ['HULL', p.hull / 100, Math.round(p.hull) + '%', p.hull < 50 ? PALETTE.red : PALETTE.cyan],
-    ['SAIL', p.sail / 100, Math.round(p.sail) + '%', PALETTE.cyan]
+    ['LOAD', p.cargo / 3, p.cargo * 18 + 'KG', PALETTE.orange]
   ];
   gauges.forEach((g, index) => gauge(ctx, 342 + index * 133, y + 48, 37, g[1], g[0], g[2], g[3]));
 }
 function banner(ctx, state, width) {
   if (!state.banner) return;
   const y = 82;
-  ctx.fillStyle = 'rgba(12,27,43,0.72)'; ctx.fillRect(width / 2 - 300, y, 600, 48);
+  ctx.fillStyle = 'rgba(12,27,43,0.78)'; ctx.fillRect(width / 2 - 300, y, 600, 48);
   ctx.strokeStyle = state.screen === SCREEN.OVER ? PALETTE.red : PALETTE.gold; ctx.strokeRect(width / 2 - 300, y, 600, 48);
   label(ctx, state.banner, width / 2, y + 20, state.screen === SCREEN.OVER ? PALETTE.red : PALETTE.gold, 13, 'center');
   label(ctx, state.bannerSub, width / 2, y + 38, PALETTE.cream, 10, 'center');
@@ -128,28 +131,29 @@ function overlay(ctx, state, width, height) {
   ctx.fillStyle = 'rgba(10,24,38,0.88)'; ctx.fillRect(x, y, w, h);
   ctx.strokeStyle = win ? PALETTE.cyan : title ? PALETTE.gold : PALETTE.red; ctx.lineWidth = 2; ctx.strokeRect(x, y, w, h);
   if (title) {
-    big(ctx, 'AEROLITH', width / 2, y + 58, 46, PALETTE.cream, 'center');
-    label(ctx, 'SOLAR RESCUE // CANYON RELAY', width / 2, y + 86, PALETTE.cyan, 14, 'center');
-    label(ctx, 'ENTER OR CLICK TO LAUNCH', width / 2, y + 125, PALETTE.gold, 15, 'center');
-    label(ctx, 'W/S PITCH · A/D BANK · SHIFT/CTRL THROTTLE · E CHARGE/LAND · SPACE PULSE', width / 2, y + 154, PALETTE.muted, 10, 'center');
+    big(ctx, 'EMBERPOST', width / 2, y + 58, 46, PALETTE.cream, 'center');
+    label(ctx, 'STORM COURIER // MULE-7', width / 2, y + 86, PALETTE.cyan, 14, 'center');
+    label(ctx, 'ENTER OR CLICK TO LAUNCH', width / 2, y + 120, PALETTE.gold, 15, 'center');
+    label(ctx, '1 RIDGE RELAY · 2 RIVER RUN · 3 NIGHT FREIGHT', width / 2, y + 145, PALETTE.cream, 11, 'center');
+    label(ctx, 'W/S THROTTLE · A/D BANK · ARROWS PITCH · E DELIVER/LAND · SPACE PULSE', width / 2, y + 169, PALETTE.muted, 9, 'center');
   } else {
-    big(ctx, win ? 'CORRIDOR COMPLETE' : 'SORTIE ENDED', width / 2, y + 48, 32, win ? PALETTE.cyan : PALETTE.red, 'center');
+    big(ctx, win ? 'CONTRACT COMPLETE' : 'SORTIE ENDED', width / 2, y + 48, 32, win ? PALETTE.cyan : PALETTE.red, 'center');
     if (win) big(ctx, 'GRADE ' + state.landingGrade, width / 2, y + 105, 44, PALETTE.gold, 'center');
-    label(ctx, win ? 'RUNWAY 09 · TOUCHDOWN · ' + formatNumber(state.score) + ' PTS' : state.overReason, width / 2, y + (win ? 137 : 91), PALETTE.cream, 13, 'center');
-    label(ctx, win ? 'THREE BEACONS ONLINE · RIVAL ' + (state.rival.disabled ? 'DISABLED' : 'EVADED') : 'PRESS R OR ENTER TO RETRY', width / 2, y + (win ? 165 : 123), PALETTE.muted, 11, 'center');
+    label(ctx, win ? 'RUNWAY 27 · TOUCHDOWN · ' + formatNumber(state.score) + ' PTS' : state.overReason, width / 2, y + (win ? 137 : 91), PALETTE.cream, 13, 'center');
+    label(ctx, win ? state.contract.name + ' · payload ' + state.plane.cargo * 18 + ' KG · rival ' + (state.rival.disabled ? 'disabled' : 'evaded') : 'PRESS R OR ENTER TO RETRY', width / 2, y + (win ? 165 : 123), PALETTE.muted, 11, 'center');
     label(ctx, 'ENTER / CLICK TO FLY AGAIN', width / 2, y + 190, PALETTE.gold, 12, 'center');
   }
 }
 export function drawHud(ctx, state, width, height) {
-  ctx.fillStyle = 'rgba(10,23,37,0.9)'; ctx.fillRect(0, 0, width, 70);
-  label(ctx, 'AEROLITH', 24, 31, PALETTE.cream, 22);
-  label(ctx, 'SOLAR RESCUE FLIGHT SYSTEMS', 24, 51, PALETTE.cyan, 10);
+  ctx.fillStyle = 'rgba(10,23,37,0.92)'; ctx.fillRect(0, 0, width, 70);
+  label(ctx, 'EMBERPOST', 24, 31, PALETTE.cream, 22);
+  label(ctx, 'STORM COURIER FLIGHT SYSTEMS', 24, 51, PALETTE.cyan, 10);
   headingTape(ctx, state, width);
-  label(ctx, 'SORTIE 07', width - 24, 25, PALETTE.muted, 11, 'right');
+  label(ctx, state.contract.code + ' · ' + state.contract.name, width - 24, 25, PALETTE.muted, 11, 'right');
   big(ctx, 'T-' + Math.ceil(state.timeLeft) + ' S', width - 24, 53, 23, state.timeLeft < 20 ? PALETTE.red : PALETTE.gold, 'right');
   banner(ctx, state, width);
   missionCard(ctx, state, 22, 142);
-  airframeCard(ctx, state, width - 282, 142);
+  airframeCard(ctx, state, width - 292, 142);
   bottomInstruments(ctx, state, width, height);
   if (state.landingReady && state.screen === SCREEN.PLAY) {
     ctx.fillStyle = 'rgba(20,65,62,0.9)'; ctx.fillRect(width / 2 - 180, height - 158, 360, 28);

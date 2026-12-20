@@ -1,4 +1,4 @@
-// Minimal offline static server for the AEROLITH game directory.
+// Minimal offline static server for the EMBERPOST game directory.
 import { createReadStream, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join, normalize, resolve, sep } from 'node:path';
@@ -13,10 +13,8 @@ const MIME: Record<string, string> = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
   '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.json': 'application/json; charset=utf-8', '.png': 'image/png',
-  '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.svg': 'image/svg+xml',
-  '.wav': 'audio/wav', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg'
+  '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.svg': 'image/svg+xml'
 };
-
 createServer((request, response) => {
   const url = new URL(request.url ?? '/', 'http://localhost');
   let pathname: string;
@@ -30,4 +28,4 @@ createServer((request, response) => {
     response.writeHead(200, { 'content-type': MIME[extname(file).toLowerCase()] ?? 'application/octet-stream', 'content-length': stats.size, 'cache-control': 'no-store' });
     createReadStream(file).pipe(response);
   } catch { response.writeHead(404).end('not found'); }
-}).listen(port, '127.0.0.1', () => console.log('AEROLITH on http://127.0.0.1:' + port));
+}).listen(port, '127.0.0.1', () => console.log('EMBERPOST on http://127.0.0.1:' + port));

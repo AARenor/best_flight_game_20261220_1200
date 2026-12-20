@@ -14,3 +14,4 @@ export const lerp = (a, b, t) => a + (b - a) * t;
 export const approach = (value, target, amount) => value < target ? Math.min(target, value + amount) : Math.max(target, value - amount);
 export const distance3 = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 export const formatNumber = (value) => Math.round(value).toLocaleString('en-US');
+export const wrapAngle = (value) => Math.atan2(Math.sin(value), Math.cos(value));

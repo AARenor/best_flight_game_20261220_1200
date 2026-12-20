@@ -5,7 +5,8 @@ export function createInput(canvas) {
   const mouse = { x: 0, y: 0, active: false, down: false };
   const actionFor = (code) => ({
     Enter: 'confirm', Space: 'pulse', KeyE: 'interact', KeyR: 'restart',
-    KeyP: 'pause', Escape: 'pause', KeyC: 'camera'
+    KeyP: 'pause', Escape: 'pause', KeyC: 'camera',
+    Digit1: 'mission1', Digit2: 'mission2', Digit3: 'mission3'
   })[code];
   const onKey = (event, down) => {
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(event.code)) event.preventDefault();
@@ -35,12 +36,12 @@ export function createInput(canvas) {
     controls() {
       const left = keys.has('KeyA') || keys.has('ArrowLeft');
       const right = keys.has('KeyD') || keys.has('ArrowRight');
-      const up = keys.has('KeyW') || keys.has('ArrowUp');
-      const down = keys.has('KeyS') || keys.has('ArrowDown');
+      const up = keys.has('ArrowUp') || keys.has('KeyI');
+      const down = keys.has('ArrowDown') || keys.has('KeyK');
       return {
         steerX: (right ? 1 : 0) - (left ? 1 : 0),
         steerY: (down ? 1 : 0) - (up ? 1 : 0),
-        throttleDelta: (keys.has('ShiftLeft') || keys.has('ShiftRight') ? 1 : 0) - (keys.has('ControlLeft') || keys.has('ControlRight') ? 1 : 0),
+        throttleDelta: (keys.has('KeyW') || keys.has('ShiftLeft') || keys.has('ShiftRight') ? 1 : 0) - (keys.has('KeyS') || keys.has('ControlLeft') || keys.has('ControlRight') ? 1 : 0),
         interact: keys.has('KeyE'), pulse: keys.has('Space') || mouse.down,
         mouseX: mouse.x, mouseY: mouse.y, mouseActive: mouse.active
       };
