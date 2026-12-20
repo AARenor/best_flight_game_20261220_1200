@@ -1,4 +1,4 @@
-// Boot, fixed-step input, audio cues and the harness shot entrypoint.
+// Boot, fixed-step input, audio cues and the deterministic harness shot entrypoint.
 import { BEST_KEY, STEP } from './config.js';
 import { createAudio } from './audio.js';
 import { CONFIRM, DECOY, PAUSE, RESTART, createInput } from './input.js';
@@ -29,18 +29,18 @@ function announce(message) { status.textContent = message; }
 function saveBest() {
   if (world.state.score <= best) return;
   best = world.state.score;
-  try { window.localStorage.setItem(BEST_KEY, String(best)); } catch { /* private browsers may disable storage */ }
+  try { window.localStorage.setItem(BEST_KEY, String(best)); } catch { /* storage may be disabled */ }
 }
 function startFlight() {
   world.reset();
   world.state.screen = SCREEN_PLAY;
   input.resetSteering();
   audio.start();
-  announce('Sortie launched. Winch three medical beacons with E, then land on runway 09.');
+  announce('Sortie launched. Recover three storm relays with E, then land on runway 27.');
 }
 function handleActions() {
   const actions = input.takeActions();
-  if (actions & RESTART) { startFlight(); return; }
+  if (actions & RESTART) { startFlight(); return actions; }
   if (actions & PAUSE) {
     if (world.state.screen === SCREEN_PLAY) { world.state.screen = SCREEN_PAUSED; announce('Sortie paused.'); }
     else if (world.state.screen === SCREEN_PAUSED) { world.state.screen = SCREEN_PLAY; announce('Sortie resumed.'); }
@@ -56,9 +56,9 @@ function handleEvents(events) {
   if (events & EVENT_FIRE) audio.fire();
   if (events & EVENT_HIT) audio.hit();
   if (events & EVENT_DECOY) audio.decoy();
-  if (events & EVENT_INTERCEPTOR_DOWN) announce('Interceptor disabled. Continue the rescue.');
+  if (events & EVENT_INTERCEPTOR_DOWN) announce('Razor disabled. Continue the relief sortie.');
   if (events & EVENT_STALL) announce('Stall warning. Lower the nose and add power.');
-  if (events & EVENT_WIN) { saveBest(); audio.win(); announce('Rescue complete. Landing grade ' + world.state.landingGrade + '. Press R or Enter to fly again.'); }
+  if (events & EVENT_WIN) { saveBest(); audio.win(); announce('Relief complete. Landing grade ' + world.state.landingGrade + '. Press R or Enter to fly again.'); }
   if (events & EVENT_CRASH) { audio.crash(); announce('Sortie ended: ' + world.state.overReason + '. Press R or Enter to retry.'); }
 }
 function controls() {
@@ -92,27 +92,30 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 
-// A read-only status hook is useful when playtesting the actual simulation.
-window.__dawnStatus = () => ({
-  screen: world.state.screen, score: world.state.score, elapsed: world.state.elapsed,
-  beacons: world.state.beaconIndex, x: world.state.plane.x, y: world.state.plane.y,
-  z: world.state.plane.z, speed: world.state.plane.speed, fuel: world.state.plane.fuel,
-  hull: world.state.plane.hull, reason: world.state.overReason,
-});
-window.__dawn = { world, startFlight };
+function statusSnapshot() {
+  const s = world.state;
+  return {
+    screen: s.screen, score: s.score, elapsed: s.elapsed, beacons: s.beaconIndex,
+    missionComplete: s.missionComplete, x: s.plane.x, y: s.plane.y, z: s.plane.z,
+    speed: s.plane.speed, fuel: s.plane.fuel, hull: s.plane.hull,
+    reason: s.overReason, grade: s.landingGrade,
+  };
+}
+window.__nimbusStatus = statusSnapshot;
+window.__nimbus = { world, startFlight };
 
 if (shot) {
   stageShot(shot, world);
   input.setScreen(world.state.screen);
-  renderer.draw(world.state, best);
+  renderer.draw(world.state, 0);
   announce('Deterministic ' + shot + ' frame, seed ' + seed + '.');
   requestAnimationFrame(() => {
-    renderer.draw(world.state, best);
+    renderer.draw(world.state, 0);
     window.__shotReady = true;
     document.body.dataset.shotReady = 'true';
   });
 } else {
   renderer.draw(world.state, best);
-  announce('DAWN CURRENT ready. Press Enter or click to launch.');
+  announce('NIMBUS VEIL ready. Press Enter or click to launch.');
   requestAnimationFrame(frame);
 }

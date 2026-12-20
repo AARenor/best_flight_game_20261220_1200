@@ -1,4 +1,4 @@
-// Minimal offline static server for the game directory.
+// Minimal offline static server for the NIMBUS VEIL game directory.
 import { createReadStream, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join, normalize, resolve, sep } from 'node:path';
@@ -28,4 +28,4 @@ createServer((request, response) => {
     response.writeHead(200, { 'content-type': MIME[extname(file)] ?? 'application/octet-stream', 'content-length': stats.size, 'cache-control': 'no-store' });
     createReadStream(file).pipe(response);
   } catch { response.writeHead(404).end('not found'); }
-}).listen(port, '127.0.0.1', () => console.log('DAWN CURRENT on http://127.0.0.1:' + port));
+}).listen(port, '127.0.0.1', () => console.log('NIMBUS VEIL on http://127.0.0.1:' + port));

@@ -1,4 +1,4 @@
-// Fixed-step flight, island collision, rescue winches and a watchable interceptor.
+// Fixed-step flight, terrain collision, relay recovery and a watchable interceptor.
 import { BEACON_LAYOUT, FLIGHT, INTERCEPTOR, ISLANDS, LIMIT, RUNWAY } from './config.js';
 import { createRandom } from './random.js';
 
@@ -31,7 +31,7 @@ export function groundHeightAt(x, z) {
 }
 
 export function gradeLanding(plane, sink) {
-  if (plane.hull >= 70 && plane.speed <= 78 && sink <= 7 && Math.abs(plane.roll) <= 0.18) return 'A';
+  if (plane.hull >= 70 && plane.speed <= 82 && sink <= 8 && Math.abs(plane.roll) <= 0.2) return 'A';
   if (plane.hull >= 45 && plane.speed <= 96 && sink <= 15 && Math.abs(plane.roll) <= 0.35) return 'B';
   return 'C';
 }
@@ -40,9 +40,9 @@ export function createWorld(seed = 1) {
   const layoutRandom = createRandom(seed);
   const layout = BEACON_LAYOUT.map((beacon) => ({
     ...beacon,
-    x: beacon.x + (layoutRandom() - 0.5) * 24,
-    y: beacon.y + (layoutRandom() - 0.5) * 10,
-    z: beacon.z + (layoutRandom() - 0.5) * 24,
+    x: beacon.x + (layoutRandom() - 0.5) * 20,
+    y: beacon.y + (layoutRandom() - 0.5) * 8,
+    z: beacon.z + (layoutRandom() - 0.5) * 20,
   }));
   const encounterSeed = Math.floor(layoutRandom() * 4294967296);
   let random = createRandom(encounterSeed);
@@ -61,7 +61,7 @@ export function createWorld(seed = 1) {
     score: 0, events: 0, notice: '', noticeTimer: 0, banner: '',
     bannerSub: '', bannerTimer: 0, decoyTime: 0, decoyReady: true,
     landingGrade: '', landingSink: 0, overReason: '', missionComplete: false,
-    hitFlash: 0, cameraShake: 0,
+    hitFlash: 0, cameraShake: 0, crosswind: 0,
   };
 
   function reset() {
@@ -79,17 +79,17 @@ export function createWorld(seed = 1) {
       Object.assign(beacons[i], layout[i], { collected: false, progress: 0 });
     }
     Object.assign(interceptor, {
-      x: 62, y: 148, z: 230, hp: INTERCEPTOR.maxHp, active: true, down: false,
+      x: 70, y: 150, z: 260, hp: INTERCEPTOR.maxHp, active: true, down: false,
       fireTimer: INTERCEPTOR.interval, shots: 0, mode: 'WEAVE',
     });
     tracers.length = 0;
     numbers.length = 0;
     Object.assign(state, {
       screen: SCREEN_TITLE, elapsed: 0, timeLeft: LIMIT, beaconIndex: 0,
-      score: 0, events: 0, notice: 'WINCH THREE MEDICAL BEACONS', noticeTimer: 3,
+      score: 0, events: 0, notice: 'RECOVER THREE STORM RELAYS', noticeTimer: 3,
       banner: '', bannerSub: '', bannerTimer: 0, decoyTime: 0, decoyReady: true,
       landingGrade: '', landingSink: 0, overReason: '', missionComplete: false,
-      hitFlash: 0, cameraShake: 0,
+      hitFlash: 0, cameraShake: 0, crosswind: 0,
     });
   }
 
@@ -128,30 +128,30 @@ export function createWorld(seed = 1) {
     state.score += 400 + Math.round(state.timeLeft * 6 + plane.fuel * 3 + plane.hull * 4) + gradeBonus;
     state.screen = SCREEN_WIN;
     state.events |= EVENT_WIN;
-    banner('RESCUE COMPLETE', 'RUNWAY 09 · DAWN CURRENT', 10);
+    banner('RELIEF COMPLETE', 'RUNWAY 27 · NIMBUS VEIL', 10);
   }
 
   function recoverBeacon(dt, controls) {
     if (state.beaconIndex >= beacons.length) return;
     const beacon = beacons[state.beaconIndex];
     const distance = Math.hypot(plane.x - beacon.x, plane.y - beacon.y, plane.z - beacon.z);
-    if (!controls.tractor || distance > 170) {
+    if (!controls.tractor || distance > 190) {
       beacon.progress = Math.max(0, beacon.progress - dt * 1.8);
-      if (controls.tractor && distance > 170) notice('MOVE WITHIN 170 M · HOLD E TO WINCH', 1.4);
+      if (controls.tractor && distance > 190) notice('MOVE WITHIN 190 M · HOLD E TO RECOVER', 1.4);
       return;
     }
-    beacon.progress = Math.min(1, beacon.progress + dt / 0.75);
+    beacon.progress = Math.min(1, beacon.progress + dt / 0.7);
     if (beacon.progress < 1) return;
     beacon.collected = true;
     state.beaconIndex += 1;
-    state.score += 300;
-    plane.fuel = Math.max(0, plane.fuel - 2);
+    state.score += 350;
+    plane.fuel = Math.max(0, plane.fuel - 1.5);
     state.events |= EVENT_RECOVERY;
     if (state.beaconIndex === beacons.length) {
       state.missionComplete = true;
-      banner('BEACONS SECURED', 'RUNWAY 09 · REDUCE POWER AND LAND', 3.4);
+      banner('RELAYS SECURED', 'RUNWAY 27 · SPEED ≤100 · SINK ≤18', 4);
     } else {
-      banner('BEACON 0' + state.beaconIndex + ' WINCHED', 'NEXT MEDICAL SIGNAL AHEAD', 2.5);
+      banner('RELAY 0' + state.beaconIndex + ' SECURED', 'NEXT STORM SIGNAL AHEAD', 2.5);
     }
   }
 
@@ -173,7 +173,7 @@ export function createWorld(seed = 1) {
     if (!locked) {
       addTracer(x, y, z, x + sin * INTERCEPTOR.range, y + Math.sin(plane.pitch) * 100,
         z + cos * INTERCEPTOR.range, true);
-      if (interceptor.active) notice('CENTER THE INTERCEPTOR IN THE RETICLE', 1.3);
+      if (interceptor.active) notice('CENTER THE RAZOR IN THE RETICLE', 1.3);
       return;
     }
     addTracer(x, y, z, interceptor.x, interceptor.y, interceptor.z, true);
@@ -185,19 +185,19 @@ export function createWorld(seed = 1) {
       interceptor.down = true;
       state.score += 450;
       state.events |= EVENT_INTERCEPTOR_DOWN;
-      banner('INTERCEPTOR DISABLED', state.missionComplete ? 'PROCEED TO RUNWAY 09' : 'WINCH THE REMAINING BEACONS', 3.2);
+      banner('RAZOR DISABLED', state.missionComplete ? 'PROCEED TO RUNWAY 27' : 'RECOVER THE REMAINING RELAYS', 3.2);
     }
   }
 
   function releaseDecoy() {
     if (decoyCooldown > 0) { notice('DECOY RECHARGING', 1.3); return; }
-    if (plane.fuel < 7) { notice('NOT ENOUGH FUEL FOR DECOY', 1.5); return; }
-    if (!interceptor.active) { notice('NO INTERCEPTOR THREAT', 1.3); return; }
-    plane.fuel -= 7;
+    if (plane.fuel < 6) { notice('NOT ENOUGH FUEL FOR DECOY', 1.5); return; }
+    if (!interceptor.active) { notice('NO RAZOR THREAT', 1.3); return; }
+    plane.fuel -= 6;
     state.decoyTime = 3.2;
     decoyCooldown = 7;
     state.events |= EVENT_DECOY;
-    notice('DECOY AWAY · INTERCEPTOR AIM DISRUPTED', 2.3);
+    notice('DECOY AWAY · RAZOR AIM DISRUPTED', 2.3);
   }
 
   function updateInterceptor(dt) {
@@ -211,12 +211,12 @@ export function createWorld(seed = 1) {
     interceptor.x += (targetX - interceptor.x) * follow;
     interceptor.y += (plane.y + 20 + Math.sin(state.elapsed * 2.4) * 7 - interceptor.y) * follow;
     interceptor.z += (targetZ - interceptor.z) * follow;
-    interceptor.mode = Math.abs(plane.roll) > 0.35 ? 'EVADE' : 'WEAVE';
+    interceptor.mode = state.decoyTime > 0 ? 'DECOY' : Math.abs(plane.roll) > 0.35 ? 'EVADE' : 'WEAVE';
     interceptor.fireTimer -= dt;
     if (interceptor.fireTimer > 0) return;
     interceptor.fireTimer += INTERCEPTOR.interval;
     interceptor.shots += 1;
-    const chance = state.decoyTime > 0 ? 0.04 : (Math.abs(plane.roll) > 0.35 ? 0.1 : 0.24);
+    const chance = state.decoyTime > 0 ? 0.04 : (Math.abs(plane.roll) > 0.35 ? 0.1 : 0.2);
     const hit = random() < chance;
     const tx = plane.x + (hit ? 0 : (random() - 0.5) * 76);
     const ty = plane.y + (hit ? 0 : 12 + random() * 20);
@@ -229,7 +229,7 @@ export function createWorld(seed = 1) {
       state.events |= EVENT_HIT;
       state.hitFlash = 0.22;
       state.cameraShake = 0.16;
-      if (plane.hull <= 0) fail('AIRFRAME LOST TO INTERCEPTOR FIRE');
+      if (plane.hull <= 0) fail('AIRFRAME LOST TO RAZOR FIRE');
     }
   }
 
@@ -255,11 +255,12 @@ export function createWorld(seed = 1) {
     state.events = 0;
     state.elapsed += dt;
     state.timeLeft = Math.max(0, LIMIT - state.elapsed);
+    state.crosswind = Math.sin(state.elapsed * 0.37 + seed) * 2.2;
     shotCooldown = Math.max(0, shotCooldown - dt);
     decoyCooldown = Math.max(0, decoyCooldown - dt);
     state.decoyReady = decoyCooldown === 0;
     updateEffects(dt);
-    if (state.timeLeft <= 0) { fail('DAWN WINDOW CLOSED'); return; }
+    if (state.timeLeft <= 0) { fail('STORM WINDOW CLOSED'); return; }
 
     if (controls.decoy) releaseDecoy();
     if (controls.fire && shotCooldown <= 0) fire();
@@ -269,7 +270,7 @@ export function createWorld(seed = 1) {
       plane.fuel = Math.max(0, plane.fuel - (0.45 + plane.throttle * 0.75) * dt);
       if (plane.fuel === 0 && !fuelWarning) {
         fuelWarning = true;
-        notice('FUEL EXHAUSTED · GLIDE TO RUNWAY 09', 5);
+        notice('FUEL EXHAUSTED · GLIDE TO RUNWAY 27', 5);
       }
     }
     const pitchInput = clamp(controls.pitch, -1, 1);
@@ -292,28 +293,28 @@ export function createWorld(seed = 1) {
     const targetVy = Math.sin(plane.pitch) * plane.speed * 0.65 - Math.abs(plane.roll) * 1.8 - deficit * 22;
     plane.vy += (targetVy - plane.vy) * Math.min(1, dt * 2.9);
     const horizontalSpeed = plane.speed * Math.cos(plane.pitch);
-    plane.x += Math.sin(plane.heading) * horizontalSpeed * dt;
+    plane.x += (Math.sin(plane.heading) * horizontalSpeed + state.crosswind) * dt;
     plane.z += Math.cos(plane.heading) * horizontalSpeed * dt;
     plane.y += plane.vy * dt;
     if (plane.y > 380) { plane.y = 380; plane.vy = Math.min(0, plane.vy); }
 
     const ground = groundHeightAt(plane.x, plane.z);
+    const onRunway = Math.abs(plane.x - RUNWAY.x) <= RUNWAY.width / 2 &&
+      plane.z >= RUNWAY.start && plane.z <= RUNWAY.end && ground === RUNWAY.y;
     if (plane.y <= ground + FLIGHT.clearance) {
       const sink = Math.max(0, -plane.vy);
-      const onRunway = Math.abs(plane.x - RUNWAY.x) <= RUNWAY.width / 2 &&
-        plane.z >= RUNWAY.start && plane.z <= RUNWAY.end && ground === RUNWAY.y;
       plane.y = ground + FLIGHT.clearance;
-      if (!onRunway) { fail(ground > 0 ? 'IMPACT WITH ISLAND TERRAIN' : 'DITCHED IN THE CURRENT'); return; }
-      if (!state.missionComplete) { fail('RESCUE MANIFEST INCOMPLETE'); return; }
+      if (!onRunway) { fail(ground > 0 ? 'IMPACT WITH STORM COAST TERRAIN' : 'DITCHED IN THE CURRENT'); return; }
+      if (!state.missionComplete) { fail('RELIEF MANIFEST INCOMPLETE'); return; }
       if (plane.speed > FLIGHT.landingSpeed || sink > FLIGHT.landingSink ||
           Math.abs(plane.roll) > 0.5 || Math.cos(plane.heading) < 0.65) {
-        fail('UNSTABLE TOUCHDOWN'); return;
+        fail('UNSTABLE TOUCHDOWN · SPEED ≤100 · SINK ≤18'); return;
       }
       finish(sink);
       return;
     }
     if (Math.abs(plane.x) > 1150 || plane.z > 3600 || plane.z < -350) {
-      fail('LEFT THE RESCUE CORRIDOR');
+      fail(state.missionComplete ? 'MISSED RUNWAY 27 · CORRIDOR EXIT' : 'LEFT THE RELIEF CORRIDOR');
       return;
     }
     updateInterceptor(dt);
