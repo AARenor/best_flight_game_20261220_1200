@@ -1,11 +1,11 @@
-// Publish Solstice Run's static game and deterministic dossier with Node's standard library.
-import { cpSync, mkdirSync, writeFileSync } from 'node:fs';
+// Publish Vesper Run's static game and deterministic dossier with Node's standard library.
+import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildDossier } from './vendor/makefun-game.ts';
 
 const sourceRoot = dirname(fileURLToPath(import.meta.url));
-const destinationRoot = process.env.MAKEFUN_OUTPUT_DIR || '/output';
+const destinationRoot = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 const publicationLimits = {
   text_max_bytes: 163840,
   screenshots: { max: 4, max_bytes: 262144 },
@@ -17,5 +17,5 @@ const publicationLimits = {
 mkdirSync(destinationRoot, { recursive: true });
 cpSync(join(sourceRoot, 'game'), join(destinationRoot, 'game'), { recursive: true });
 mkdirSync(join(destinationRoot, 'screenshots'), { recursive: true });
-cpSync(join(sourceRoot, 'screenshots'), join(destinationRoot, 'screenshots'), { recursive: true });
+if (existsSync(join(sourceRoot, 'screenshots'))) cpSync(join(sourceRoot, 'screenshots'), join(destinationRoot, 'screenshots'), { recursive: true });
 writeFileSync(join(destinationRoot, 'dossier.json'), buildDossier(destinationRoot, publicationLimits));

@@ -6,6 +6,6 @@ export function randomGenerator(seed) {
   };
 }
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-export const approach = (v, target, amount) => v + clamp(target - v, -amount, amount);
 export const wrapAngle = (angle) => ((angle % 360) + 360) % 360;
 export const formatNumber = (value) => String(Math.round(value)).padStart(3, '0');
+export const signed = (value) => (value >= 0 ? '+' : '') + Math.round(value);

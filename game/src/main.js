@@ -15,12 +15,11 @@ const world = createWorld(seed);
 const renderer = createRenderer(canvas);
 const input = createInput(canvas);
 const audio = createAudio();
-let last = 0;
-let accumulator = 0;
+let last = 0; let accumulator = 0;
 function announce(message) { status.textContent = message; }
 function launch() {
   audio.start(); startFlight(world); accumulator = 0;
-  announce('Solstice Run airborne. Fly the gates, scan the array, land on runway 27.');
+  announce('Vesper Run airborne. Fly the gates, scan the array, land on runway 27.');
 }
 function handleGlobal(controls) {
   if (controls.restart) { launch(); return true; }
@@ -35,8 +34,7 @@ function handleGlobal(controls) {
 function frame(now) {
   const delta = last ? Math.min(0.08, (now - last) / 1000) : STEP;
   last = now; accumulator += delta;
-  const controls = input.read();
-  const changed = handleGlobal(controls);
+  const controls = input.read(); const changed = handleGlobal(controls);
   if (!changed && world.screen === SCREEN.PLAY) {
     while (accumulator >= STEP) {
       const events = updateWorld(world, controls, STEP);
@@ -46,15 +44,15 @@ function frame(now) {
   } else accumulator = 0;
   audio.update(world.plane.throttle, world.plane.speed, world.screen === SCREEN.PLAY);
   renderer.draw(world);
-  if (world.screen === SCREEN.PLAY) announce('Flying Solstice Run. ' + flightStatus(world).phase + '.');
+  if (world.screen === SCREEN.PLAY) announce('Flying Vesper Run. ' + flightStatus(world).phase + '.');
   requestAnimationFrame(frame);
 }
-window.__solsticeStatus = () => flightStatus(world);
-window.__solstice = { world, state: world, renderer, startFlight: launch, updateWorld: (controls) => updateWorld(world, controls, STEP) };
+window.__vesperStatus = () => flightStatus(world);
+window.__vesper = { world, state: world, renderer, startFlight: launch, updateWorld: (controls) => updateWorld(world, controls, STEP) };
 if (shot) {
   stageShot(shot, world); renderer.draw(world);
   announce('Deterministic ' + shot + ' frame, seed ' + seed + '.');
   requestAnimationFrame(() => { renderer.draw(world); window.__shotReady = true; document.body.dataset.shotReady = 'true'; });
 } else {
-  renderer.draw(world); announce('Solstice Run ready. Press Enter or click to launch.'); requestAnimationFrame(frame);
+  renderer.draw(world); announce('Vesper Run ready. Press Enter or click to launch.'); requestAnimationFrame(frame);
 }

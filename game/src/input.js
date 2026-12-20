@@ -1,30 +1,37 @@
+import { clamp } from './random.js';
 export function createInput(canvas) {
   const keys = new Set();
   const taps = new Set();
-  let mouseX = 0;
-  let mouseY = 0;
+  let mouseX = 0.5;
+  let mouseY = 0.5;
   let mouseActive = false;
-  const watched = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space', 'KeyW', 'KeyS', 'KeyC', 'KeyP', 'KeyR', 'Enter']);
+  const watched = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space', 'KeyW', 'KeyS', 'KeyA', 'KeyD', 'KeyC', 'KeyP', 'KeyR', 'Enter']);
+  const locate = (event) => {
+    const rect = canvas.getBoundingClientRect();
+    mouseX = clamp((event.clientX - rect.left) / rect.width, 0, 1);
+    mouseY = clamp((event.clientY - rect.top) / rect.height, 0, 1);
+    mouseActive = true;
+  };
   window.addEventListener('keydown', (event) => {
     if (watched.has(event.code)) event.preventDefault();
     if (!keys.has(event.code)) taps.add(event.code);
     keys.add(event.code);
   });
   window.addEventListener('keyup', (event) => keys.delete(event.code));
+  canvas.addEventListener('pointermove', locate);
+  canvas.addEventListener('pointerdown', (event) => { locate(event); taps.add('Enter'); canvas.focus(); });
   window.addEventListener('blur', () => keys.clear());
-  canvas.addEventListener('pointermove', (event) => {
-    const rect = canvas.getBoundingClientRect();
-    mouseX = Math.max(-1, Math.min(1, (event.clientX - rect.left) / rect.width * 2 - 1));
-    mouseY = Math.max(-1, Math.min(1, (event.clientY - rect.top) / rect.height * 2 - 1));
-    mouseActive = true;
-  });
-  canvas.addEventListener('pointerleave', () => { mouseActive = false; });
-  canvas.addEventListener('pointerdown', () => taps.add('Enter'));
+  const held = (code) => keys.has(code) ? 1 : 0;
   return { read() {
-    const held = (code) => keys.has(code) ? 1 : 0;
+    const left = held('ArrowLeft') + held('KeyA');
+    const right = held('ArrowRight') + held('KeyD');
+    const up = held('ArrowUp');
+    const down = held('ArrowDown');
+    const mouseRoll = mouseActive ? (mouseX - 0.5) * 1.5 : 0;
+    const mousePitch = mouseActive ? (0.5 - mouseY) * 1.2 : 0;
     const result = {
-      roll: held('ArrowRight') - held('ArrowLeft') + (mouseActive ? mouseX * 0.85 : 0),
-      pitch: held('ArrowUp') - held('ArrowDown') + (mouseActive ? -mouseY * 0.75 : 0),
+      roll: clamp(right - left + mouseRoll, -1, 1),
+      pitch: clamp(up - down + mousePitch, -1, 1),
       throttle: held('KeyW') - held('KeyS'),
       brake: held('Space') === 1,
       confirm: taps.has('Enter'), pause: taps.has('KeyP'), restart: taps.has('KeyR'),
