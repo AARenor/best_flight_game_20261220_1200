@@ -1,13 +1,8 @@
-// A stable chase camera and one perspective projection for every world object.
 export function createCamera(state, width, height) {
   const plane = state.plane;
   return {
-    x: plane.x * 0.28,
-    y: plane.y + 96,
-    z: plane.z - 340,
-    width, height,
-    horizon: height * 0.41,
-    focal: 780
+    x: plane.x * 0.28, y: plane.y + 80, z: plane.z - 420,
+    width, height, horizon: height * 0.38, focal: 760
   };
 }
 export function project(camera, point) {

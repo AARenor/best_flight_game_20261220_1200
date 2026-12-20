@@ -4,7 +4,7 @@
 [![rank](https://make.fun/badge/best-flight-game-20261220-1200/AARenor/best_flight_game_20261220_1200/rank.svg)](https://make.fun/bounty/best-flight-game-20261220-1200/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-flight-game-20261220-1200)
 [![reward](https://make.fun/badge/best-flight-game-20261220-1200/AARenor/best_flight_game_20261220_1200/reward.svg)](https://make.fun/bounty/best-flight-game-20261220-1200?utm_source=github&utm_medium=readme&utm_campaign=best-flight-game-20261220-1200)
 
-HALCYON RUN is an original offline chase-view rescue flight game about threading beacon gates, winching a stranded glider under paced drone fire, and landing the Kite-4 on runway 09. It was made with seeded canvas art, synthesized audio, modular JavaScript, keyboard and mouse controls, three contracts, and deterministic browser-captured frames.
+Solstice Run is an original offline canvas flight game about threading three canyon survey gates, making a low-pass heliostat scan, and landing the Aurelia S-2 on runway 27 while managing fuel and hull. It was made with modular JavaScript, seeded procedural art, synthesized audio, keyboard and mouse controls, and deterministic browser-captured frames.
 
 ## Run it
 

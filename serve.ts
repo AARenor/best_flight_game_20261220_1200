@@ -1,4 +1,4 @@
-// Minimal offline static server for the HALCYON RUN game directory.
+// Minimal offline static server for the Solstice Run game directory.
 import { createReadStream, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join, normalize, resolve, sep } from 'node:path';
@@ -28,4 +28,4 @@ createServer((request, response) => {
     response.writeHead(200, { 'content-type': MIME[extname(file).toLowerCase()] ?? 'application/octet-stream', 'content-length': stats.size, 'cache-control': 'no-store' });
     createReadStream(file).pipe(response);
   } catch { response.writeHead(404).end('not found'); }
-}).listen(port, '127.0.0.1', () => console.log('HALCYON RUN on http://127.0.0.1:' + port));
+}).listen(port, '127.0.0.1', () => console.log('Solstice Run on http://127.0.0.1:' + port));

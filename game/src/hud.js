@@ -1,6 +1,5 @@
-// Flown instruments, contract cards and screen-state overlays.
-import { PALETTE, RUNWAY, SCREEN } from './config.js';
-import { formatNumber } from './random.js';
+import { FIELD, PALETTE, RUNWAY, SCREEN } from './config.js';
+import { formatNumber, wrapAngle } from './random.js';
 import { drawAircraftIcon } from './aircraft.js';
 
 function panel(ctx, x, y, w, h, accent = PALETTE.line) {
@@ -12,113 +11,125 @@ function label(ctx, text, x, y, color = PALETTE.muted, size = 12, align = 'left'
   ctx.fillStyle = color; ctx.font = '700 ' + size + 'px monospace'; ctx.textAlign = align; ctx.fillText(text, x, y);
 }
 function bar(ctx, x, y, w, value, color) {
-  ctx.fillStyle = '#203b4b'; ctx.fillRect(x, y, w, 8);
+  ctx.fillStyle = '#253249'; ctx.fillRect(x, y, w, 8);
   ctx.fillStyle = color; ctx.fillRect(x, y, w * Math.max(0, Math.min(1, value / 100)), 8);
-  ctx.strokeStyle = '#6f9ea4'; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, y + 0.5, w - 1, 7);
+  ctx.strokeStyle = '#8b7c78'; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, y + 0.5, w - 1, 7);
 }
 function gauge(ctx, x, y, radius, name, value, max, unit, color) {
   ctx.save(); ctx.translate(x, y);
-  ctx.fillStyle = 'rgba(7, 22, 34, 0.88)'; ctx.beginPath(); ctx.arc(0, 0, radius, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = '#6f9ea4'; ctx.lineWidth = 2; ctx.stroke();
-  ctx.strokeStyle = color; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(0, 0, radius - 6, Math.PI * 0.75, Math.PI * 0.75 + Math.PI * 1.5 * Math.max(0, Math.min(1, value / max))); ctx.stroke();
+  ctx.fillStyle = 'rgba(8,18,31,0.9)'; ctx.beginPath(); ctx.arc(0, 0, radius, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#8b7c78'; ctx.lineWidth = 2; ctx.stroke();
+  ctx.strokeStyle = color; ctx.lineWidth = 4; ctx.beginPath();
+  ctx.arc(0, 0, radius - 6, Math.PI * 0.75, Math.PI * 0.75 + Math.PI * 1.5 * Math.max(0, Math.min(1, value / max))); ctx.stroke();
   for (let i = 0; i <= 8; i += 1) {
-    const angle = Math.PI * 0.75 + i * Math.PI * 1.5 / 8;
-    ctx.strokeStyle = '#a7c4c5'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(Math.cos(angle) * (radius - 11), Math.sin(angle) * (radius - 11)); ctx.lineTo(Math.cos(angle) * (radius - 15), Math.sin(angle) * (radius - 15)); ctx.stroke();
+    const a = Math.PI * 0.75 + Math.PI * 1.5 * i / 8;
+    ctx.strokeStyle = '#d7b98c'; ctx.lineWidth = 1; ctx.beginPath();
+    ctx.moveTo(Math.cos(a) * (radius - 11), Math.sin(a) * (radius - 11));
+    ctx.lineTo(Math.cos(a) * (radius - 5), Math.sin(a) * (radius - 5)); ctx.stroke();
   }
   const angle = Math.PI * 0.75 + Math.PI * 1.5 * Math.max(0, Math.min(1, value / max));
-  ctx.strokeStyle = '#f5edd5'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(angle) * (radius - 18), Math.sin(angle) * (radius - 18)); ctx.stroke();
-  ctx.fillStyle = '#f5edd5'; ctx.beginPath(); ctx.arc(0, 0, 3, 0, Math.PI * 2); ctx.fill();
-  label(ctx, name, 0, radius + 16, '#a7c4c5', 10, 'center');
-  label(ctx, Math.round(value) + unit, 0, 5, '#f5edd5', 11, 'center'); ctx.restore();
+  ctx.strokeStyle = '#fff1d2'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, 0);
+  ctx.lineTo(Math.cos(angle) * (radius - 17), Math.sin(angle) * (radius - 17)); ctx.stroke();
+  ctx.fillStyle = '#fff1d2'; ctx.beginPath(); ctx.arc(0, 0, 3, 0, Math.PI * 2); ctx.fill();
+  label(ctx, name, 0, radius + 16, '#c5b9ad', 10, 'center');
+  label(ctx, Math.round(value) + unit, 0, 5, '#fff1d2', 11, 'center'); ctx.restore();
 }
 function headingTape(ctx, state) {
-  const p = state.plane; const heading = (90 + p.heading * 180 / Math.PI + 360) % 360;
-  panel(ctx, 440, 18, 400, 48, '#6f9ea4');
-  ctx.save(); ctx.beginPath(); ctx.rect(448, 22, 384, 38); ctx.clip();
+  const heading = wrapAngle(state.plane.heading);
+  panel(ctx, 440, 18, 400, 50, '#d79b62');
+  ctx.save(); ctx.beginPath(); ctx.rect(448, 22, 384, 40); ctx.clip();
   for (let i = -6; i <= 6; i += 1) {
-    const x = 640 + i * 34; const degrees = (Math.round(heading / 10) * 10 + i * 10 + 360) % 360;
-    ctx.strokeStyle = '#a7c4c5'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x, 28); ctx.lineTo(x, i % 2 ? 36 : 42); ctx.stroke();
-    if (i % 2 === 0) label(ctx, String(degrees).padStart(3, '0'), x, 57, '#a7c4c5', 10, 'center');
+    const value = Math.round(heading / 10) * 10 + i * 10;
+    const x = 640 + (value - heading) * 5;
+    ctx.strokeStyle = '#d79b62'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x, 25); ctx.lineTo(x, 34); ctx.stroke();
+    label(ctx, String((value + 360) % 360).padStart(3, '0'), x, 49, '#d7b98c', 10, 'center');
   }
-  ctx.restore(); ctx.fillStyle = '#ffc56e'; ctx.beginPath(); ctx.moveTo(640, 22); ctx.lineTo(634, 32); ctx.lineTo(646, 32); ctx.closePath(); ctx.fill();
-  label(ctx, String(Math.round(heading)).padStart(3, '0') + '°', 640, 46, '#f5edd5', 18, 'center');
-  label(ctx, 'HDG', 456, 46, '#8df4df', 11);
+  ctx.restore();
+  ctx.fillStyle = '#ffc56e'; ctx.beginPath(); ctx.moveTo(640, 22); ctx.lineTo(634, 32); ctx.lineTo(646, 32); ctx.closePath(); ctx.fill();
+  label(ctx, String(Math.round(heading)).padStart(3, '0') + '°', 640, 61, '#fff1d2', 17, 'center');
+  label(ctx, 'HDG', 456, 49, '#77e0d1', 11);
 }
 function missionPanel(ctx, state) {
-  const x = 24; const y = 112; panel(ctx, x, y, 268, 232, '#8df4df');
-  label(ctx, state.contract.code + ' // ' + state.contract.name, x + 16, y + 24, '#f5edd5', 13);
-  label(ctx, state.phase === 'beacons' ? 'FLY THE BEACON CHAIN' : state.phase === 'rescue' ? 'WINCH THE STRANDED GLIDER' : 'RUNWAY ' + RUNWAY.name + ' // LANDING', x + 16, y + 46, '#ffc56e', 11);
-  state.rings.forEach((ring, index) => {
-    const yy = y + 76 + index * 28; const status = ring.collected ? 'CLEAR' : ring.missed ? 'MISSED' : 'AHEAD';
-    ctx.strokeStyle = ring.collected ? '#8df4df' : ring.missed ? '#ef8c55' : '#6f9ea4'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x + 22, yy - 4, 6, 0, Math.PI * 2); ctx.stroke();
-    label(ctx, '0' + (index + 1) + '  BEACON', x + 38, yy, '#f5edd5', 11); label(ctx, status, x + 246, yy, ring.collected ? '#8df4df' : '#a7c4c5', 10, 'right');
-  });
-  const rescueY = y + 166; label(ctx, state.rescued ? 'GLIDER SECURED' : 'HOLD E // WINCH GLIDER', x + 16, rescueY, state.rescued ? '#8df4df' : '#f5edd5', 11);
-  bar(ctx, x + 16, rescueY + 10, 232, state.rescued ? 100 : state.rescueProgress / 1.4 * 100, '#8df4df');
-  label(ctx, state.landingReady ? 'RUNWAY ' + RUNWAY.name + ' // E TO TOUCHDOWN' : 'RUNWAY ' + RUNWAY.name + ' // ' + Math.max(0, Math.round(RUNWAY.z - state.plane.z)) + ' M', x + 16, y + 207, '#ffc56e', 11);
-  label(ctx, 'RIVAL // NEXT ' + Math.max(0, state.rival.attackTimer).toFixed(1) + ' S', x + 16, y + 225, '#ff6f61', 10);
+  panel(ctx, 22, 20, 310, 154, '#77e0d1');
+  label(ctx, 'SURVEY 01 // SUNSET CANYON', 38, 43, '#77e0d1', 12);
+  label(ctx, 'AURELIA S-2  ·  SOLAR RECON', 38, 63, '#fff1d2', 12);
+  const phase = state.phase === 'gates' ? 'FLY THE THREE SURVEY GATES' : state.phase === 'scan' ? 'LOW-PASS THE HELIOSTAT ARRAY' : 'LAND ON RUNWAY 27';
+  label(ctx, phase, 38, 88, '#ffc56e', 11);
+  label(ctx, 'GATES', 38, 115, '#b7c6c9', 10);
+  label(ctx, String(state.gatesCleared).padStart(2, '0') + ' / 03', 112, 115, '#fff1d2', 13);
+  bar(ctx, 176, 107, 132, state.gatesCleared / 3 * 100, '#77e0d1');
+  label(ctx, 'SCAN', 38, 140, '#b7c6c9', 10);
+  bar(ctx, 92, 132, 216, state.photoProgress * 100, '#ffc56e');
+  label(ctx, Math.round(state.photoProgress * 100) + '%', 270, 153, '#fff1d2', 10, 'right');
+  label(ctx, 'T+' + String(Math.floor(state.elapsed)).padStart(3, '0') + '  /  ' + String(Math.ceil(state.timeLeft)).padStart(3, '0') + ' S', 38, 163, '#d7b98c', 10);
 }
 function aircraftPanel(ctx, state) {
-  const x = 988; const y = 112; const p = state.plane; panel(ctx, x, y, 268, 232, '#ffc56e');
-  label(ctx, 'AIRFRAME // KITE-4', x + 16, y + 24, '#f5edd5', 13); drawAircraftIcon(ctx, x + 52, y + 73, 0.72, p.hull);
-  label(ctx, 'HULL', x + 104, y + 57, '#a7c4c5', 11); label(ctx, Math.round(p.hull) + '%', x + 244, y + 57, p.hull < 50 ? '#ff6f61' : '#8df4df', 15, 'right'); bar(ctx, x + 104, y + 65, 140, p.hull, p.hull < 50 ? '#ff6f61' : '#8df4df');
-  label(ctx, 'FUEL', x + 104, y + 91, '#a7c4c5', 11); label(ctx, Math.round(p.fuel) + '%', x + 244, y + 91, '#ffc56e', 15, 'right'); bar(ctx, x + 104, y + 99, 140, p.fuel, '#ffc56e');
-  label(ctx, 'PAYLOAD', x + 104, y + 125, '#a7c4c5', 11); label(ctx, Math.round(p.payload) + ' KG', x + 244, y + 125, '#ef8c55', 13, 'right'); bar(ctx, x + 104, y + 133, 140, p.payload / 60 * 100, '#ef8c55');
-  label(ctx, p.hull < 50 ? 'SYSTEMS DEGRADED' : 'SYSTEMS NOMINAL', x + 16, y + 166, p.hull < 50 ? '#ff6f61' : '#8df4df', 11);
-  label(ctx, 'MASS ' + Math.round(p.payload + 32) + ' KG · TURN ' + Math.round(100 - p.payload * 0.5) + '%', x + 16, y + 187, '#a7c4c5', 10);
-  label(ctx, 'WIND ' + String(state.weather.wind).padStart(3, '0') + ' KT · ' + (state.contractIndex === 2 ? 'NIGHT' : 'CHASE') + ' MODE', x + 16, y + 207, '#a7c4c5', 10);
-  label(ctx, 'THROTTLE ' + Math.round(p.throttle * 100) + '%', x + 16, y + 225, '#f5edd5', 10);
+  panel(ctx, 1000, 20, 258, 154, '#e87561');
+  drawAircraftIcon(ctx, 1030, 60, 0.55, state.plane.hull);
+  label(ctx, 'AIRFRAME // AURELIA S-2', 1070, 43, '#ff9b78', 11);
+  label(ctx, 'HULL', 1070, 70, '#b7c6c9', 10); label(ctx, Math.round(state.plane.hull) + '%', 1238, 70, '#fff1d2', 11, 'right');
+  bar(ctx, 1070, 78, 168, state.plane.hull, state.plane.hull < 50 ? '#ff8b68' : '#77e0d1');
+  label(ctx, 'FUEL', 1070, 105, '#b7c6c9', 10); label(ctx, Math.round(state.plane.fuel) + '%', 1238, 105, '#fff1d2', 11, 'right');
+  bar(ctx, 1070, 113, 168, state.plane.fuel, '#ffc56e');
+  label(ctx, 'SURVEY POD  18 KG', 1070, 143, '#d7b98c', 10);
+  label(ctx, 'WIND 06 KT  ·  CHASE', 1070, 161, '#b7c6c9', 10);
 }
 function flightInstruments(ctx, state) {
   const p = state.plane;
-  panel(ctx, 24, 574, 254, 118, '#8df4df'); label(ctx, 'AIRSPEED // KNOTS', 40, 598, '#a7c4c5', 11);
-  label(ctx, String(Math.round(p.speed)).padStart(3, '0'), 40, 648, '#f5edd5', 42); label(ctx, 'KT', 142, 646, '#8df4df', 16);
-  label(ctx, 'THROTTLE', 40, 674, '#a7c4c5', 10); bar(ctx, 112, 666, 142, p.throttle * 100, '#ffc56e');
-  panel(ctx, 1002, 574, 254, 118, '#ffc56e'); label(ctx, 'ALTITUDE // FEET', 1018, 598, '#a7c4c5', 11);
-  label(ctx, formatNumber(p.y * 6.56), 1018, 648, '#f5edd5', 42); label(ctx, 'FT', 1170, 646, '#ffc56e', 16);
-  label(ctx, 'V/S ' + (p.pitch >= 0 ? '+' : '') + Math.round(p.pitch * 1200) + ' FPM', 1018, 674, '#a7c4c5', 10);
-  gauge(ctx, 376, 632, 39, 'ALT', p.y, 430, '', '#8df4df');
-  gauge(ctx, 496, 632, 39, 'V/S', Math.abs(p.pitch) * 100, 100, '', '#8df4df');
-  gauge(ctx, 616, 632, 39, 'FUEL', p.fuel, 100, '', '#ffc56e');
-  gauge(ctx, 736, 632, 39, 'HULL', p.hull, 100, '', p.hull < 50 ? '#ff6f61' : '#8df4df');
-  gauge(ctx, 856, 632, 39, 'LOAD', p.payload / 60 * 100, 100, '', '#ef8c55');
+  panel(ctx, 22, 556, 254, 142, '#ffc56e');
+  label(ctx, 'AIRSPEED // KNOTS', 40, 582, '#ffc56e', 11);
+  label(ctx, String(Math.round(p.speed)).padStart(3, '0'), 40, 632, '#fff1d2', 42);
+  label(ctx, 'KT', 176, 630, '#ffc56e', 16);
+  label(ctx, 'THROTTLE', 40, 661, '#b7c6c9', 10);
+  bar(ctx, 124, 653, 132, p.throttle * 100, '#ffc56e');
+  label(ctx, Math.round(p.throttle * 100) + '%', 40, 682, '#d7b98c', 10);
+  panel(ctx, 1004, 556, 254, 142, '#77e0d1');
+  label(ctx, 'ALTITUDE // FEET', 1022, 582, '#77e0d1', 11);
+  label(ctx, (Math.round(800 + p.y * 8)).toLocaleString('en-US'), 1022, 632, '#fff1d2', 36);
+  label(ctx, 'FT', 1198, 630, '#77e0d1', 16);
+  label(ctx, 'V/S ' + (p.verticalSpeed >= 0 ? '+' : '') + Math.round(p.verticalSpeed * 10) + ' FPM', 1022, 661, '#b7c6c9', 11);
+  label(ctx, 'RUNWAY 27  ·  ' + (state.phase === 'landing' ? 'CLEARED' : 'STANDBY'), 1022, 682, '#d7b98c', 10);
+  gauge(ctx, 392, 632, 43, 'ATT', Math.abs(p.roll) * 100, 100, '°', '#e87561');
+  gauge(ctx, 512, 632, 43, 'V/S', Math.abs(p.verticalSpeed), 100, '', '#ffc56e');
+  gauge(ctx, 632, 632, 43, 'FUEL', p.fuel, 100, '%', '#ffc56e');
+  gauge(ctx, 752, 632, 43, 'HULL', p.hull, 100, '%', '#77e0d1');
+  gauge(ctx, 872, 632, 43, 'PWR', p.throttle * 100, 100, '%', '#e87561');
 }
 function banner(ctx, state) {
-  if (state.screen === SCREEN.TITLE || state.screen === SCREEN.WIN || state.screen === SCREEN.OVER) return;
-  const text = state.bannerTimer > 0 ? state.banner : state.phase === 'rescue' ? 'HOLD E NEAR THE GLIDER // WINCH' : state.phase === 'landing' ? 'RUNWAY 09 // E TO LAND' : 'FOLLOW THE AMBER BEACONS';
-  const sub = state.bannerTimer > 0 ? state.bannerSub : 'W/S THROTTLE · ARROWS OR MOUSE ATTITUDE · SPACE PULSE';
-  panel(ctx, 356, 82, 568, 62, '#ffc56e'); label(ctx, text, 640, 108, '#f5edd5', 15, 'center'); label(ctx, sub, 640, 130, '#ffc56e', 10, 'center');
+  if (!state.message || state.messageTime <= 0 || state.screen !== SCREEN.PLAY) return;
+  const width = Math.min(720, Math.max(420, state.message.length * 8 + 50));
+  panel(ctx, 640 - width / 2, 86, width, 38, '#ffc56e');
+  label(ctx, state.message, 640, 111, '#fff1d2', 13, 'center');
 }
 function titleOverlay(ctx, state) {
-  panel(ctx, 350, 142, 580, 220, '#8df4df');
-  label(ctx, 'HALCYON RUN', 640, 190, '#f5edd5', 40, 'center'); label(ctx, 'CLOUDSEED RESCUE // KITE-4', 640, 216, '#8df4df', 14, 'center');
-  label(ctx, 'ENTER OR CLICK TO LAUNCH', 640, 246, '#ffc56e', 15, 'center');
-  state.contract && [0, 1, 2].forEach((index) => {
-    const x = 374 + index * 182; const selected = state.contractIndex === index;
-    ctx.fillStyle = selected ? 'rgba(141,244,223,0.16)' : 'rgba(7,22,34,0.65)'; ctx.fillRect(x, 266, 168, 54);
-    ctx.strokeStyle = selected ? '#8df4df' : '#6f9ea4'; ctx.strokeRect(x + 0.5, 266.5, 167, 53);
-    label(ctx, '0' + (index + 1) + '  ' + ['DAWN', 'RIVER', 'NIGHT'][index], x + 10, 286, selected ? '#8df4df' : '#a7c4c5', 11);
-    label(ctx, selected ? 'SELECTED' : 'PRESS ' + (index + 1), x + 10, 306, '#f5edd5', 10);
-  });
-  label(ctx, 'W/S THROTTLE · ARROWS / MOUSE ATTITUDE · E WINCH + LAND · SPACE PULSE · P PAUSE', 640, 348, '#a7c4c5', 10, 'center');
+  if (state.screen !== SCREEN.START) return;
+  panel(ctx, 356, 142, 568, 202, '#ffc56e');
+  label(ctx, 'SOLSTICE RUN', 640, 190, '#fff1d2', 32, 'center');
+  label(ctx, 'A SUNSET SURVEY FLIGHT', 640, 218, '#ffc56e', 13, 'center');
+  label(ctx, '03 GATES   →   SOLAR SCAN   →   RUNWAY 27', 640, 254, '#77e0d1', 14, 'center');
+  label(ctx, 'MOUSE / ARROWS TO STEER   ·   W/S THROTTLE   ·   SPACE AIRBRAKE', 640, 285, '#d7b98c', 11, 'center');
+  label(ctx, 'ENTER OR CLICK TO LAUNCH', 640, 320, '#fff1d2', 15, 'center');
 }
 function endOverlay(ctx, state) {
-  const won = state.screen === SCREEN.WIN; const accent = won ? '#8df4df' : '#ff6f61';
-  panel(ctx, 356, 82, 568, 178, accent);
-  label(ctx, won ? 'TOUCHDOWN' : 'SORTIE ENDED', 640, 122, accent, 32, 'center');
-  label(ctx, won ? 'RUNWAY ' + RUNWAY.name + ' // CONTRACT COMPLETE' : state.overReason, 640, 148, '#f5edd5', 12, 'center');
-  if (won) label(ctx, state.landing ? state.landing.quality : 'FIRM TOUCHDOWN', 640, 174, '#ffc56e', 16, 'center');
-  label(ctx, 'SCORE ' + formatNumber(state.score) + '  ·  BEACONS ' + state.beacons + '/3  ·  RESCUE ' + (state.rescued ? 'YES' : 'NO'), 640, 200, '#f5edd5', 12, 'center');
-  label(ctx, 'HULL ' + Math.round(state.plane.hull) + '%  ·  FUEL ' + Math.round(state.plane.fuel) + '%  ·  TIME ' + Math.round(state.elapsed) + ' S', 640, 222, '#a7c4c5', 10, 'center');
-  label(ctx, 'R TO FLY AGAIN  ·  1 / 2 / 3 CHANGE CONTRACT', 640, 246, '#ffc56e', 10, 'center');
+  if (state.screen !== SCREEN.WIN && state.screen !== SCREEN.OVER) return;
+  const won = state.screen === SCREEN.WIN;
+  panel(ctx, 366, 142, 548, 214, won ? '#77e0d1' : '#ff8b68');
+  label(ctx, won ? 'TOUCHDOWN' : 'SORTIE ENDED', 640, 190, won ? '#77e0d1' : '#ff8b68', 30, 'center');
+  label(ctx, state.reason, 640, 224, '#fff1d2', 14, 'center');
+  label(ctx, 'SCORE  ' + String(state.score).padStart(5, '0') + '   ·   TIME  ' + state.elapsed.toFixed(1) + ' S', 640, 260, '#ffc56e', 14, 'center');
+  label(ctx, won ? 'SURVEY COMPLETE // ' + state.landingQuality + ' LANDING' : 'PRESS R TO FLY AGAIN', 640, 292, '#d7b98c', 12, 'center');
+  label(ctx, 'ENTER OR CLICK FOR A NEW SORTIE', 640, 326, '#fff1d2', 12, 'center');
 }
 export function drawHud(ctx, state, width, height) {
-  headingTape(ctx, state); missionPanel(ctx, state); aircraftPanel(ctx, state); flightInstruments(ctx, state); banner(ctx, state);
-  label(ctx, 'HR // FLIGHT SYSTEMS', 24, 38, '#8df4df', 12); label(ctx, 'SCORE ' + formatNumber(state.score), 24, 60, '#f5edd5', 14);
-  label(ctx, state.contract.code + ' · ' + state.contract.name, 1256, 38, '#f5edd5', 12, 'right'); label(ctx, 'T-' + Math.ceil(state.timeLeft) + ' S', 1256, 62, '#ffc56e', 18, 'right');
-  if (state.screen === SCREEN.TITLE) titleOverlay(ctx, state);
-  if (state.screen === SCREEN.WIN || state.screen === SCREEN.OVER) endOverlay(ctx, state);
-  if (state.screen === SCREEN.PAUSED) { panel(ctx, 480, 300, 320, 80, '#ffc56e'); label(ctx, 'PAUSED // P TO RESUME', 640, 348, '#f5edd5', 18, 'center'); }
-  if (state.hitFlash > 0) { ctx.strokeStyle = 'rgba(255,111,97,' + Math.min(0.8, state.hitFlash * 4) + ')'; ctx.lineWidth = 12; ctx.strokeRect(0, 0, width, height); }
-  ctx.strokeStyle = 'rgba(245,237,213,0.28)'; ctx.lineWidth = 2; ctx.strokeRect(8, 8, width - 16, height - 16);
+  missionPanel(ctx, state);
+  aircraftPanel(ctx, state);
+  headingTape(ctx, state);
+  flightInstruments(ctx, state);
+  banner(ctx, state);
+  titleOverlay(ctx, state);
+  endOverlay(ctx, state);
+  if (state.screen === SCREEN.PAUSED) {
+    panel(ctx, 490, 280, 300, 74, '#ffc56e');
+    label(ctx, 'PAUSED // P TO RESUME', 640, 325, '#fff1d2', 16, 'center');
+  }
 }
