@@ -1,5 +1,5 @@
 // Publish the static rescue game and its deterministic dossier.
-import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildDossier } from './vendor/makefun-game.ts';
@@ -17,7 +17,5 @@ const publicationLimits = {
 mkdirSync(destinationRoot, { recursive: true });
 cpSync(join(sourceRoot, 'game'), join(destinationRoot, 'game'), { recursive: true });
 mkdirSync(join(destinationRoot, 'screenshots'), { recursive: true });
-if (existsSync(join(sourceRoot, 'screenshots'))) {
-  cpSync(join(sourceRoot, 'screenshots'), join(destinationRoot, 'screenshots'), { recursive: true });
-}
+cpSync(join(sourceRoot, 'screenshots'), join(destinationRoot, 'screenshots'), { recursive: true });
 writeFileSync(join(destinationRoot, 'dossier.json'), buildDossier(destinationRoot, publicationLimits));
