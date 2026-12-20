@@ -1,62 +1,122 @@
-// Fire-front rings, flame plumes, drop progress and distance callouts.
-import { MONO } from './config.js';
-import { TAU, clamp } from './camera.js';
-import { bar, label } from './paint.js';
+// Beacon charging, paced rival fire, and runway landing rules.
+import { RING_Z, RUNWAY, SCREEN } from './config.js';
+import { clamp, distance3, seededRandom } from './random.js';
 
-export function drawFireFront(ctx, state, camera, fire, index) {
-  if (fire.collected) return;
-  const point = camera.project(fire.x, fire.y, fire.z);
-  const ground = camera.project(fire.x, fire.groundY + 4, fire.z);
-  if (!point || point.x < -180 || point.x > 1460 || point.y < -180 || point.y > 900) return;
-  const active = index === state.fireIndex;
-  const radius = clamp(54 * point.scale, 17, 82);
-  if (ground) {
-    const s = clamp(ground.scale, 0.25, 1.4);
-    for (let i = 0; i < 5; i += 1) {
-      const rise = (i * 25 + (state.elapsed * 11) % 25) * s;
-      ctx.fillStyle = 'rgba(45, 48, 58, ' + (0.24 - i * 0.035) + ')';
-      ctx.beginPath();
-      ctx.arc(ground.x + Math.sin(state.elapsed + i * 1.7) * 9 * s + i * 5 * s, ground.y - rise, (10 + i * 4) * s, 0, TAU);
-      ctx.fill();
+export function createMission(seed) {
+  const random = seededRandom(seed * 17 + 91);
+  return {
+    rings: RING_Z.map((z, index) => ({
+      id: index, x: (random() - 0.5) * 190, y: 125 + random() * 55, z,
+      radius: 92, progress: 0, dwell: 0, collected: false
+    })),
+    rival: {
+      x: 170 + random() * 100, y: 185, z: 650, baseX: 220,
+      hull: 100, disabled: false, attackTimer: 0, pulseCooldown: 0
     }
-    for (let i = -1; i <= 1; i += 1) {
-      const height = (24 + Math.sin(state.elapsed * 7 + i * 2) * 7) * s;
-      ctx.fillStyle = i === 0 ? '#ffd166' : '#ff6b4a';
-      ctx.beginPath();
-      ctx.moveTo(ground.x + i * 13 * s, ground.y);
-      ctx.lineTo(ground.x + (i * 13 - 8) * s, ground.y - height * 0.45);
-      ctx.lineTo(ground.x + i * 13 * s, ground.y - height);
-      ctx.lineTo(ground.x + (i * 13 + 9) * s, ground.y - height * 0.4);
-      ctx.closePath(); ctx.fill();
-    }
-  }
-  ctx.save();
-  ctx.translate(point.x, point.y);
-  ctx.strokeStyle = active ? '#ffd166' : 'rgba(255,209,102,0.32)';
-  ctx.lineWidth = active ? 3 : 1.5;
-  ctx.shadowColor = active ? '#ff9f43' : 'transparent';
-  ctx.shadowBlur = active ? 20 : 0;
-  ctx.beginPath(); ctx.ellipse(0, 0, radius, radius * 0.56, 0, 0, TAU); ctx.stroke();
-  ctx.shadowBlur = 0;
-  ctx.setLineDash([6, 8]);
-  ctx.beginPath(); ctx.ellipse(0, 0, radius * 0.72, radius * 0.38, 0, 0, TAU); ctx.stroke();
-  ctx.setLineDash([]);
-  ctx.fillStyle = active ? '#fff1d6' : '#c99b62';
-  ctx.fillRect(-5, -radius * 0.95, 10, radius * 0.58);
-  ctx.fillStyle = '#67e8f9';
-  ctx.beginPath(); ctx.arc(0, -radius * 0.98, 5, 0, TAU); ctx.fill();
-  if (active) {
-    const distance = Math.round(Math.hypot(state.plane.x - fire.x, state.plane.y - fire.y, state.plane.z - fire.z));
-    label(ctx, 'FIRE 0' + (index + 1), 0, -radius - 25, 15, '#fff1d6', 'center', '800', MONO);
-    label(ctx, distance + ' M', 0, -radius - 7, 13, '#ffd166', 'center', '800', MONO);
-    if (fire.progress > 0) {
-      bar(ctx, -radius, radius * 0.72, radius * 2, fire.progress, '#67e8f9');
-      label(ctx, 'DROP ' + Math.round(fire.progress * 100) + '%', 0, radius * 0.72 + 25, 12, '#fff1d6', 'center', '700', MONO);
-    }
-  }
-  ctx.restore();
+  };
 }
-
-export function drawMissionTargets(ctx, state, camera) {
-  for (let i = 0; i < state.fires.length; i += 1) drawFireFront(ctx, state, camera, state.fires[i], i);
+export function resetMission(state) {
+  const mission = createMission(state.seed);
+  state.rings = mission.rings;
+  state.rival = mission.rival;
+}
+function collectRing(state, ring, events) {
+  ring.collected = true;
+  ring.progress = 1;
+  state.score += 500;
+  state.banner = 'BEACON ' + String(ring.id + 1).padStart(2, '0') + ' // ONLINE';
+  state.bannerSub = 'SOLAR SAIL RECHARGED · ' + state.rings.filter((item) => item.collected).length + ' / 3';
+  state.bannerTimer = 3.2;
+  state.numbers.push({ x: ring.x, y: ring.y + 35, z: ring.z, text: '+500', life: 1.5, maxLife: 1.5, color: '#8df4df' });
+  events.push('beacon');
+  if (state.rings.every((item) => item.collected)) {
+    state.missionComplete = true;
+    state.banner = 'CORRIDOR OPEN // LAND ON RUNWAY 09';
+    state.bannerSub = 'DESCEND · REDUCE THROTTLE · PRESS E AT THE THRESHOLD';
+    state.bannerTimer = 6;
+    events.push('corridor');
+  }
+}
+function rivalAttack(state, events) {
+  const p = state.plane;
+  const r = state.rival;
+  const damage = 4 + Math.floor(state.elapsed / 24) % 4;
+  p.hull = Math.max(0, p.hull - damage);
+  state.hitFlash = 0.22;
+  state.cameraShake = 0.16;
+  state.tracers.push({ from: { x: r.x, y: r.y, z: r.z }, to: { x: p.x, y: p.y, z: p.z + 25 }, life: 0.32, maxLife: 0.32, hostile: true });
+  state.numbers.push({ x: p.x + 30, y: p.y + 28, z: p.z + 40, text: '-' + damage + ' HULL', life: 1.25, maxLife: 1.25, color: '#ff6f61' });
+  events.push('damage');
+}
+function updateRival(state, dt, controls, events) {
+  const p = state.plane;
+  const r = state.rival;
+  r.pulseCooldown = Math.max(0, r.pulseCooldown - dt);
+  if (r.disabled) return;
+  r.x = r.baseX + Math.sin(state.elapsed * 0.72) * 95;
+  r.y = 175 + Math.sin(state.elapsed * 0.43) * 24;
+  const range = distance3(p, r);
+  if (controls.pulse && r.pulseCooldown <= 0 && range < 360) {
+    r.pulseCooldown = 0.7;
+    r.hull = Math.max(0, r.hull - 20);
+    state.tracers.push({ from: { x: p.x, y: p.y, z: p.z + 20 }, to: { x: r.x, y: r.y, z: r.z }, life: 0.28, maxLife: 0.28, hostile: false });
+    state.numbers.push({ x: r.x, y: r.y + 30, z: r.z, text: '-20 DRONE', life: 1.1, maxLife: 1.1, color: '#ffc56e' });
+    events.push('pulse');
+    if (r.hull <= 0) {
+      r.disabled = true;
+      state.score += 300;
+      state.banner = 'RIVAL DRONE // DISABLED';
+      state.bannerSub = '+300 · THE CORRIDOR IS YOURS';
+      state.bannerTimer = 3;
+      events.push('disable');
+    }
+  }
+  if (range < 560 && p.z < r.z + 120) {
+    r.attackTimer += dt;
+    if (r.attackTimer >= 0.7) {
+      r.attackTimer -= 0.7;
+      rivalAttack(state, events);
+    }
+  } else r.attackTimer = Math.min(r.attackTimer, 0.69);
+}
+export function landingGrade(state) {
+  const p = state.plane;
+  if (p.speed < 82 && p.y < RUNWAY.y + 65) return 'A';
+  if (p.speed < 110 && p.y < RUNWAY.y + 110) return 'B';
+  return 'C';
+}
+function finishLanding(state, events, automatic = false) {
+  state.screen = SCREEN.WIN;
+  state.landingGrade = automatic ? 'C' : landingGrade(state);
+  state.score += state.landingGrade === 'A' ? 1200 : state.landingGrade === 'B' ? 800 : 400;
+  state.banner = 'TOUCHDOWN // CORRIDOR COMPLETE';
+  state.bannerSub = 'RUNWAY 09 · GRADE ' + state.landingGrade + ' · ' + state.score + ' PTS';
+  state.bannerTimer = 99;
+  events.push('win');
+}
+export function updateMission(state, dt, controls, events) {
+  const p = state.plane;
+  for (const ring of state.rings) {
+    if (ring.collected) continue;
+    const near = Math.abs(p.z - ring.z) < 112 && Math.hypot(p.x - ring.x, p.y - ring.y) < ring.radius + 48;
+    if (near) {
+      ring.dwell += dt * (controls.interact ? 3.2 : 1);
+      ring.progress = clamp(ring.dwell / 0.55, 0, 1);
+      if (ring.progress >= 1) collectRing(state, ring, events);
+    } else {
+      ring.dwell = Math.max(0, ring.dwell - dt * 1.7);
+      ring.progress = clamp(ring.dwell / 0.55, 0, 1);
+    }
+  }
+  updateRival(state, dt, controls, events);
+  if (state.missionComplete && p.z > RUNWAY.z - 180) {
+    state.landingReady = true;
+    if (controls.interact && p.y < RUNWAY.y + 130 && p.speed < 132) finishLanding(state, events);
+    else if (p.z > RUNWAY.z + RUNWAY.length * 0.58) finishLanding(state, events, true);
+  }
+  if (!state.missionComplete && p.z > RUNWAY.z + 360) {
+    state.screen = SCREEN.OVER;
+    state.overReason = 'RESCUE CORRIDOR MISSED';
+    events.push('crash');
+  }
 }

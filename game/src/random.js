@@ -1,11 +1,16 @@
-// Small seeded generator: layouts and threat bursts reproduce from ?seed=N.
-export function createRandom(seed = 1) {
-  let value = seed >>> 0;
+// Deterministic random numbers and small math helpers.
+export function seededRandom(seed) {
+  let value = (Number(seed) || 1) >>> 0;
   return () => {
-    value += 0x6D2B79F5;
+    value += 0x6d2b79f5;
     let t = value;
     t = Math.imul(t ^ (t >>> 15), t | 1);
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
+export const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
+export const lerp = (a, b, t) => a + (b - a) * t;
+export const approach = (value, target, amount) => value < target ? Math.min(target, value + amount) : Math.max(target, value - amount);
+export const distance3 = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+export const formatNumber = (value) => Math.round(value).toLocaleString('en-US');

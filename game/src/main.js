@@ -1,13 +1,10 @@
-// Boot, fixed-step input, audio cues and the deterministic harness shot entrypoint.
-import { BEST_KEY, STEP } from './config.js';
+// Browser boot, fixed-step loop, audio cues and deterministic shot entrypoint.
+import { BEST_KEY, SCREEN, STEP } from './config.js';
 import { createAudio } from './audio.js';
-import { CONFIRM, DECOY, PAUSE, RESTART, createInput } from './input.js';
+import { createInput } from './input.js';
 import { createRenderer } from './render.js';
 import { stageShot } from './shots.js';
-import {
-  EVENT_CRASH, EVENT_CURTAIN, EVENT_DAMAGE, EVENT_DROP, EVENT_STALL, EVENT_WIN,
-  SCREEN_OVER, SCREEN_PAUSED, SCREEN_PLAY, SCREEN_TITLE, SCREEN_WIN, createWorld,
-} from './world.js';
+import { createWorld, flightStatus } from './world.js';
 
 const canvas = document.getElementById('game');
 const status = document.getElementById('status');
@@ -20,99 +17,69 @@ const renderer = createRenderer(canvas);
 const input = createInput(canvas);
 const audio = createAudio();
 let best = 0;
-try { best = Number(window.localStorage.getItem(BEST_KEY)) || 0; } catch { best = 0; }
 let last = performance.now();
 let accumulator = 0;
-
+try { best = Number(window.localStorage.getItem(BEST_KEY)) || 0; } catch { best = 0; }
 function announce(message) { status.textContent = message; }
-function saveBest() {
-  if (world.state.score <= best) return;
-  best = world.state.score;
-  try { window.localStorage.setItem(BEST_KEY, String(best)); } catch { /* storage may be disabled */ }
-}
 function startFlight() {
   world.reset();
-  world.state.screen = SCREEN_PLAY;
-  input.resetSteering();
+  world.state.screen = SCREEN.PLAY;
+  input.reset();
   audio.start();
-  announce('Sortie launched. Scoop low over the river, contain three fires with E, then land on runway 27.');
+  announce('Sortie launched. Charge three beacons, then land on runway 09.');
 }
-function handleActions() {
-  const actions = input.takeActions();
-  if (actions & RESTART) { startFlight(); return actions; }
-  if (actions & PAUSE) {
-    if (world.state.screen === SCREEN_PLAY) { world.state.screen = SCREEN_PAUSED; announce('Sortie paused.'); }
-    else if (world.state.screen === SCREEN_PAUSED) { world.state.screen = SCREEN_PLAY; announce('Sortie resumed.'); }
+function handleActions(actions) {
+  if (actions.restart) { startFlight(); return; }
+  if (actions.pause) {
+    if (world.state.screen === SCREEN.PLAY) world.state.screen = SCREEN.PAUSED;
+    else if (world.state.screen === SCREEN.PAUSED) world.state.screen = SCREEN.PLAY;
   }
-  if (actions & CONFIRM) {
-    if (world.state.screen === SCREEN_TITLE || world.state.screen === SCREEN_WIN || world.state.screen === SCREEN_OVER) startFlight();
-    else if (world.state.screen === SCREEN_PAUSED) world.state.screen = SCREEN_PLAY;
-  }
-  return actions;
+  if (actions.camera) world.state.cameraMode = world.state.cameraMode ? 0 : 1;
+  if (actions.confirm && [SCREEN.TITLE, SCREEN.WIN, SCREEN.OVER].includes(world.state.screen)) startFlight();
+  else if (actions.confirm && world.state.screen === SCREEN.PAUSED) world.state.screen = SCREEN.PLAY;
 }
 function handleEvents(events) {
-  if (events & EVENT_DROP) audio.recovery();
-  if (events & EVENT_CURTAIN) audio.decoy();
-  if (events & EVENT_DAMAGE) audio.hit();
-  if (events & EVENT_STALL) announce('Stall warning. Lower the nose and add power.');
-  if (events & EVENT_WIN) { saveBest(); audio.win(); announce('Fire line contained. Landing grade ' + world.state.landingGrade + '. Press R or Enter to fly again.'); }
-  if (events & EVENT_CRASH) { audio.crash(); announce('Sortie ended: ' + world.state.overReason + '. Press R or Enter to retry.'); }
-}
-function controls() {
-  const p = world.state.plane;
-  const throttleInput = input.throttle();
-  return {
-    throttle: Math.max(0, Math.min(1, p.throttle + throttleInput * STEP * 1.35)),
-    pitch: input.pitch(), roll: input.roll(),
-    tractor: input.recover() || input.fire(), curtain: false,
-  };
+  for (const event of events) {
+    if (event === 'damage' || event === 'crash') audio.cue('hit');
+    else if (event === 'win' || event === 'corridor') audio.cue('win');
+    else audio.cue('cue');
+    if (event === 'win') {
+      best = Math.max(best, world.state.score);
+      try { window.localStorage.setItem(BEST_KEY, String(best)); } catch { /* storage is optional */ }
+      announce('Corridor complete. Landing grade ' + world.state.landingGrade + '.');
+    }
+    if (event === 'crash') announce(world.state.overReason + '. Press R or Enter to retry.');
+  }
 }
 function frame(now) {
-  const dt = Math.min(0.1, Math.max(0, (now - last) / 1000));
+  const dt = Math.min(0.08, Math.max(0, (now - last) / 1000));
   last = now;
-  input.setScreen(world.state.screen);
-  const actions = handleActions();
-  if (actions & DECOY) world.state.pendingCurtain = true;
-  if (world.state.screen === SCREEN_PLAY) {
+  handleActions(input.takeActions());
+  if (world.state.screen === SCREEN.PLAY) {
     accumulator += dt;
-    while (accumulator >= STEP && world.state.screen === SCREEN_PLAY) {
-      const current = controls();
-      current.curtain = Boolean(world.state.pendingCurtain);
-      world.state.pendingCurtain = false;
-      world.step(STEP, current);
+    while (accumulator >= STEP && world.state.screen === SCREEN.PLAY) {
+      world.step(STEP, input.controls());
       handleEvents(world.state.events);
       accumulator -= STEP;
     }
   } else accumulator = 0;
-  renderer.draw(world.state, best);
-  audio.update(world.state.plane.throttle, world.state.plane.speed, world.state.screen === SCREEN_PLAY);
+  renderer.draw(world.state);
+  audio.update(world.state.plane.throttle, world.state.plane.speed, world.state.screen === SCREEN.PLAY);
   requestAnimationFrame(frame);
 }
-
-function statusSnapshot() {
-  const s = world.state;
-  return {
-    screen: s.screen, score: s.score, elapsed: s.elapsed, fires: s.fireIndex,
-    missionComplete: s.missionComplete, x: s.plane.x, y: s.plane.y, z: s.plane.z,
-    speed: s.plane.speed, fuel: s.plane.fuel, hull: s.plane.hull, water: s.plane.water,
-    scooping: s.scooping, reason: s.overReason, grade: s.landingGrade,
-  };
-}
-window.__firebreakStatus = statusSnapshot;
-window.__firebreak = { world, startFlight };
-
+window.__aerolithStatus = () => flightStatus(world.state);
+window.__aerolith = { world, startFlight, renderer };
 if (shot) {
   stageShot(shot, world);
-  input.setScreen(world.state.screen);
-  renderer.draw(world.state, 0);
+  renderer.draw(world.state);
   announce('Deterministic ' + shot + ' frame, seed ' + seed + '.');
   requestAnimationFrame(() => {
-    renderer.draw(world.state, 0);
+    renderer.draw(world.state);
     window.__shotReady = true;
     document.body.dataset.shotReady = 'true';
   });
 } else {
-  renderer.draw(world.state, best);
-  announce('FIREBREAK ready. Press Enter or click to launch.');
+  renderer.draw(world.state);
+  announce('AEROLITH ready. Press Enter or click to launch.');
   requestAnimationFrame(frame);
 }

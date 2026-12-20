@@ -1,30 +1,28 @@
-// Compose the canyon world, air tanker, fire fronts and flown HUD.
-import { VIEW } from './config.js';
+// Compose the chase view in a fixed order so every shot is reproducible.
+import { HEIGHT, WIDTH } from './config.js';
 import { createCamera } from './camera.js';
-import { drawApproach, drawRunway, drawSky, drawTerrain } from './terrain.js';
-import { drawMissionTargets } from './mission.js';
-import { drawAircraft, drawEffects, drawReticle } from './aircraft.js';
-import { drawHud, drawPause, drawResult, drawTitle } from './hud.js';
-import { SCREEN_OVER, SCREEN_PAUSED, SCREEN_TITLE, SCREEN_WIN } from './world.js';
+import { drawAircraft } from './aircraft.js';
+import { drawEffects, drawLandscape, drawSky, drawTargets } from './terrain.js';
+import { drawHud } from './hud.js';
 
 export function createRenderer(canvas) {
-  const ctx = canvas.getContext('2d');
-  function draw(state, best) {
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.clearRect(0, 0, VIEW.width, VIEW.height);
-    const camera = createCamera(state);
-    drawSky(ctx, state, camera);
-    drawTerrain(ctx, state, camera);
-    drawRunway(ctx, state, camera);
-    drawApproach(ctx, state, camera);
-    drawMissionTargets(ctx, state, camera);
-    drawEffects(ctx, state, camera);
-    drawAircraft(ctx, state);
-    drawReticle(ctx, state, camera);
-    drawHud(ctx, state, best);
-    if (state.screen === SCREEN_TITLE) drawTitle(ctx);
-    if (state.screen === SCREEN_WIN || state.screen === SCREEN_OVER) drawResult(ctx, state);
-    if (state.screen === SCREEN_PAUSED) drawPause(ctx);
-  }
-  return { draw };
+  canvas.width = WIDTH;
+  canvas.height = HEIGHT;
+  const ctx = canvas.getContext('2d', { alpha: false });
+  return {
+    draw(state) {
+      const camera = createCamera(state, WIDTH, HEIGHT);
+      ctx.clearRect(0, 0, WIDTH, HEIGHT);
+      drawSky(ctx, state, camera, state.terrain);
+      drawLandscape(ctx, state, camera);
+      drawTargets(ctx, state, camera);
+      drawAircraft(ctx, state, WIDTH, HEIGHT);
+      drawEffects(ctx, state, camera);
+      const vignette = ctx.createRadialGradient(WIDTH / 2, HEIGHT / 2, HEIGHT * 0.2, WIDTH / 2, HEIGHT / 2, WIDTH * 0.72);
+      vignette.addColorStop(0, 'rgba(7,18,28,0)');
+      vignette.addColorStop(1, 'rgba(7,18,28,0.32)');
+      ctx.fillStyle = vignette; ctx.fillRect(0, 0, WIDTH, HEIGHT);
+      drawHud(ctx, state, WIDTH, HEIGHT);
+    }
+  };
 }

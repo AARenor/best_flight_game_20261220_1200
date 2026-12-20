@@ -1,72 +1,50 @@
-// Keyboard and pointer controls are latched until the next fixed-step frame.
-export const CONFIRM = 1;
-export const PAUSE = 2;
-export const RESTART = 4;
-export const DECOY = 8;
-
-const HANDLED = new Set([
-  'KeyW', 'KeyS', 'KeyA', 'KeyD', 'KeyI', 'KeyK',
-  'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight',
-  'KeyF', 'Space', 'Enter', 'KeyE', 'KeyQ', 'KeyP', 'Escape', 'KeyR',
-]);
-
+// Keyboard and mouse input; actions are edge-triggered once per frame.
 export function createInput(canvas) {
-  const held = new Set();
-  let actions = 0;
-  let mouseX = 0;
-  let mouseY = 0;
-  let mouseActive = false;
-  let mouseFire = false;
-  let screen = 'title';
-  window.addEventListener('keydown', (event) => {
-    if (HANDLED.has(event.code)) event.preventDefault();
-    held.add(event.code);
-    if (event.repeat) return;
-    if (event.code === 'Enter' || event.code === 'Space') actions |= CONFIRM;
-    if (event.code === 'KeyP' || event.code === 'Escape') actions |= PAUSE;
-    if (event.code === 'KeyR') actions |= RESTART;
-    if (event.code === 'KeyQ') actions |= DECOY;
-  });
-  window.addEventListener('keyup', (event) => held.delete(event.code));
-  window.addEventListener('blur', () => { held.clear(); mouseFire = false; mouseActive = false; });
-  canvas.addEventListener('pointermove', (event) => {
-    const rect = canvas.getBoundingClientRect();
-    mouseX = (event.clientX - rect.left) / rect.width * 2 - 1;
-    mouseY = (event.clientY - rect.top) / rect.height * 2 - 1;
-    mouseActive = true;
-  });
-  canvas.addEventListener('pointerdown', (event) => {
-    if (event.button === 0) {
-      mouseFire = true;
-      if (screen !== 'win' && screen !== 'over') actions |= CONFIRM;
+  const keys = new Set();
+  const pressed = new Set();
+  const mouse = { x: 0, y: 0, active: false, down: false };
+  const actionFor = (code) => ({
+    Enter: 'confirm', Space: 'pulse', KeyE: 'interact', KeyR: 'restart',
+    KeyP: 'pause', Escape: 'pause', KeyC: 'camera'
+  })[code];
+  const onKey = (event, down) => {
+    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(event.code)) event.preventDefault();
+    if (down && !keys.has(event.code)) {
+      const action = actionFor(event.code);
+      if (action) pressed.add(action);
     }
-    if (event.button === 2) actions |= DECOY;
-  });
-  window.addEventListener('pointerup', (event) => { if (event.button === 0) mouseFire = false; });
-  canvas.addEventListener('pointerleave', () => { mouseActive = false; });
-  canvas.addEventListener('contextmenu', (event) => event.preventDefault());
-  const axis = (positive, negative) => Number(positive.some((key) => held.has(key))) -
-    Number(negative.some((key) => held.has(key)));
-  function pointerAxis(value) {
-    const magnitude = Math.abs(value);
-    if (magnitude < 0.12) return 0;
-    const scaled = Math.min(1, (magnitude - 0.12) / 0.88);
-    return Math.sign(value) * scaled * scaled * (3 - 2 * scaled);
-  }
+    if (down) keys.add(event.code); else keys.delete(event.code);
+  };
+  const onMove = (event) => {
+    const rect = canvas.getBoundingClientRect();
+    mouse.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+    mouse.y = ((event.clientY - rect.top) / rect.height) * 2 - 1;
+    mouse.active = true;
+  };
+  const onDown = (event) => { onMove(event); mouse.down = true; pressed.add('confirm'); pressed.add('pulse'); };
+  const onUp = () => { mouse.down = false; };
+  window.addEventListener('keydown', (event) => onKey(event, true));
+  window.addEventListener('keyup', (event) => onKey(event, false));
+  canvas.addEventListener('mousemove', onMove);
+  canvas.addEventListener('mousedown', onDown);
+  window.addEventListener('mouseup', onUp);
+  canvas.addEventListener('mouseleave', () => { mouse.active = false; mouse.down = false; });
   return {
-    throttle() { return axis(['KeyW'], ['KeyS']); },
-    roll() {
-      const keys = axis(['KeyD', 'ArrowRight'], ['KeyA', 'ArrowLeft']);
-      return keys || (mouseActive ? pointerAxis(mouseX) : 0);
+    mouse,
+    takeActions() { const result = {}; for (const name of pressed) result[name] = true; pressed.clear(); return result; },
+    controls() {
+      const left = keys.has('KeyA') || keys.has('ArrowLeft');
+      const right = keys.has('KeyD') || keys.has('ArrowRight');
+      const up = keys.has('KeyW') || keys.has('ArrowUp');
+      const down = keys.has('KeyS') || keys.has('ArrowDown');
+      return {
+        steerX: (right ? 1 : 0) - (left ? 1 : 0),
+        steerY: (down ? 1 : 0) - (up ? 1 : 0),
+        throttleDelta: (keys.has('ShiftLeft') || keys.has('ShiftRight') ? 1 : 0) - (keys.has('ControlLeft') || keys.has('ControlRight') ? 1 : 0),
+        interact: keys.has('KeyE'), pulse: keys.has('Space') || mouse.down,
+        mouseX: mouse.x, mouseY: mouse.y, mouseActive: mouse.active
+      };
     },
-    pitch() {
-      const keys = axis(['KeyI', 'ArrowUp'], ['KeyK', 'ArrowDown']);
-      return keys || (mouseActive ? pointerAxis(-mouseY) : 0);
-    },
-    fire() { return held.has('KeyF') || held.has('Space') || mouseFire; },
-    recover() { return held.has('KeyE'); },
-    resetSteering() { mouseActive = false; },
-    setScreen(value) { screen = value; },
-    takeActions() { const result = actions; actions = 0; return result; },
+    reset() { keys.clear(); pressed.clear(); mouse.down = false; mouse.active = false; }
   };
 }

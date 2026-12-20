@@ -1,31 +1,27 @@
-// Heading- and pitch-aware chase camera shared by every world-space drawing.
-import { VIEW } from './config.js';
-
-export const TAU = Math.PI * 2;
-export const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
-
-export function horizonFor(state) {
-  return VIEW.horizon + state.plane.pitch * 190;
+// A stable chase camera and one perspective projection for every world object.
+export function createCamera(state, width, height) {
+  const plane = state.plane;
+  return {
+    x: plane.x * 0.32,
+    y: plane.y + 92,
+    z: plane.z - 330,
+    width, height,
+    horizon: height * 0.42,
+    focal: 760
+  };
 }
-
-export function createCamera(state) {
-  const p = state.plane;
-  const sin = Math.sin(p.heading);
-  const cos = Math.cos(p.heading);
-  const horizon = horizonFor(state);
-  function project(x, y, z) {
-    const dx = x - p.x;
-    const dz = z - p.z;
-    const forward = dx * sin + dz * cos;
-    const right = dx * cos - dz * sin;
-    const depth = forward + VIEW.camBack;
-    if (depth < 32) return null;
-    const scale = VIEW.fov / depth;
-    return {
-      x: VIEW.width / 2 + right * scale,
-      y: horizon - (y - (p.y + VIEW.camUp)) * scale + right * p.roll * 0.08,
-      scale, depth, forward, right,
-    };
-  }
-  return { project, horizon, sin, cos };
+export function project(camera, point) {
+  const depth = point.z - camera.z;
+  if (depth <= 24) return null;
+  const scale = camera.focal / depth;
+  return {
+    x: camera.width * 0.5 + (point.x - camera.x) * scale,
+    y: camera.horizon + (camera.y - point.y) * scale,
+    scale, depth
+  };
+}
+export function projectedLine(camera, a, b) {
+  const pa = project(camera, a);
+  const pb = project(camera, b);
+  return pa && pb ? { a: pa, b: pb } : null;
 }

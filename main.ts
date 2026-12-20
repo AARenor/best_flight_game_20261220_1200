@@ -1,4 +1,4 @@
-// Publish the static canyon firefighting game and its deterministic dossier.
+// Publish AEROLITH's static game and deterministic dossier with Node's standard library.
 import { cpSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';

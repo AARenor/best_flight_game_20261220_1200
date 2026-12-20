@@ -1,150 +1,163 @@
-// Flown instruments, water/fuel/hull status, fire telemetry and result overlays.
-import { FIRE, FLIGHT, FONT, MONO, RUNWAY } from './config.js';
-import { clamp } from './camera.js';
-import { bar, label, panel, rounded } from './paint.js';
-import { SCREEN_OVER, SCREEN_PAUSED, SCREEN_PLAY, SCREEN_TITLE, SCREEN_WIN } from './world.js';
+// Flight instruments, mission cards and screen-state overlays.
+import { PALETTE, RUNWAY, SCREEN } from './config.js';
+import { formatNumber } from './random.js';
+import { drawAircraftIcon } from './aircraft.js';
 
-function gauge(ctx, x, y, radius, value, max, title, unit, color) {
+function panel(ctx, x, y, w, h, accent = PALETTE.line) {
+  ctx.fillStyle = PALETTE.panel; ctx.fillRect(x, y, w, h);
+  ctx.strokeStyle = 'rgba(160,205,198,0.42)'; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+  ctx.fillStyle = accent; ctx.fillRect(x, y, w, 3);
+}
+function label(ctx, value, x, y, color = PALETTE.muted, size = 11, align = 'left') {
+  ctx.font = '700 ' + size + 'px monospace'; ctx.textAlign = align; ctx.fillStyle = color; ctx.fillText(value, x, y);
+}
+function big(ctx, value, x, y, size = 34, color = PALETTE.cream, align = 'left') {
+  ctx.font = '900 ' + size + 'px Arial, sans-serif'; ctx.textAlign = align; ctx.fillStyle = color; ctx.fillText(value, x, y);
+}
+function bar(ctx, x, y, w, value, color, background = '#263b48') {
+  ctx.fillStyle = background; ctx.fillRect(x, y, w, 8);
+  ctx.fillStyle = color; ctx.fillRect(x, y, w * Math.max(0, Math.min(1, value)), 8);
+  ctx.strokeStyle = 'rgba(245,237,213,0.28)'; ctx.strokeRect(x + 0.5, y + 0.5, w - 1, 7);
+}
+function gauge(ctx, x, y, radius, value, name, reading, color) {
   ctx.save(); ctx.translate(x, y);
-  ctx.fillStyle = 'rgba(3,16,28,0.9)';
-  ctx.beginPath(); ctx.arc(0, 0, radius, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = 'rgba(103,232,249,0.3)'; ctx.lineWidth = 2; ctx.stroke();
-  ctx.strokeStyle = color; ctx.lineWidth = 4;
-  ctx.beginPath(); ctx.arc(0, 0, radius - 6, Math.PI * 0.75, Math.PI * 0.75 + Math.PI * 1.5 * clamp(value / max, 0, 1)); ctx.stroke();
-  for (let i = 0; i < 7; i += 1) {
-    const a = Math.PI * 0.75 + i * Math.PI * 1.5 / 6;
-    ctx.strokeStyle = 'rgba(255,241,214,0.55)'; ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.moveTo(Math.cos(a) * (radius - 12), Math.sin(a) * (radius - 12)); ctx.lineTo(Math.cos(a) * (radius - 7), Math.sin(a) * (radius - 7)); ctx.stroke();
+  ctx.fillStyle = '#1b2c3b'; ctx.beginPath(); ctx.arc(0, 0, radius, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#b7b99f'; ctx.lineWidth = 2; ctx.stroke();
+  ctx.strokeStyle = '#6f8f91'; ctx.lineWidth = 1;
+  for (let i = 0; i <= 10; i += 1) {
+    const angle = Math.PI * 0.75 + i * Math.PI * 1.5 / 10;
+    const inner = radius - (i % 5 === 0 ? 10 : 6);
+    ctx.beginPath(); ctx.moveTo(Math.cos(angle) * inner, Math.sin(angle) * inner); ctx.lineTo(Math.cos(angle) * (radius - 2), Math.sin(angle) * (radius - 2)); ctx.stroke();
   }
-  label(ctx, String(Math.round(value)), 0, 7, 22, '#fff1d6', 'center', '800', MONO);
-  label(ctx, title, 0, radius + 17, 10, '#a9c7c5', 'center', '700', MONO);
-  label(ctx, unit, 0, radius + 30, 9, '#a9c7c5', 'center', '400', MONO);
+  const angle = Math.PI * 0.75 + Math.max(0, Math.min(1, value)) * Math.PI * 1.5;
+  ctx.strokeStyle = color; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(angle) * (radius - 13), Math.sin(angle) * (radius - 13)); ctx.stroke();
+  ctx.fillStyle = color; ctx.beginPath(); ctx.arc(0, 0, 4, 0, Math.PI * 2); ctx.fill();
+  label(ctx, name, 0, radius + 15, PALETTE.muted, 10, 'center');
+  label(ctx, reading, 0, 5, PALETTE.cream, 10, 'center');
   ctx.restore();
 }
-
-function headingName(heading) {
-  const degrees = (heading * 180 / Math.PI + 360) % 360;
-  const names = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
-  return names[Math.round(degrees / 45) % 8] + ' ' + String(Math.round(degrees)).padStart(3, '0') + '°';
+function headingTape(ctx, state, width) {
+  const heading = ((state.plane.heading * 180 / Math.PI) % 360 + 360) % 360;
+  const x = width / 2 - 190, y = 12, w = 380;
+  panel(ctx, x, y, w, 48, PALETTE.gold);
+  ctx.save(); ctx.beginPath(); ctx.rect(x + 8, y + 5, w - 16, 25); ctx.clip();
+  for (let d = -60; d <= 60; d += 10) {
+    const tx = x + w / 2 + d * 2.7;
+    ctx.strokeStyle = '#8aa9a7'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(tx, y + 7); ctx.lineTo(tx, y + (d % 30 === 0 ? 23 : 17)); ctx.stroke();
+    if (d % 30 === 0) label(ctx, String(Math.round((heading + d + 360) % 360)).padStart(3, '0'), tx, y + 34, PALETTE.muted, 9, 'center');
+  }
+  ctx.restore();
+  ctx.fillStyle = PALETTE.gold; ctx.beginPath(); ctx.moveTo(x + w / 2 - 6, y + 3); ctx.lineTo(x + w / 2 + 6, y + 3); ctx.lineTo(x + w / 2, y + 11); ctx.fill();
+  big(ctx, String(Math.round(heading)).padStart(3, '0') + '°', x + w / 2, y + 44, 18, PALETTE.cream, 'center');
 }
-
-export function drawHud(ctx, state, best) {
+function missionCard(ctx, state, x, y) {
+  panel(ctx, x, y, 260, 224, PALETTE.cyan);
+  label(ctx, 'RESCUE VECTOR // 07', x + 14, y + 23, PALETTE.cyan, 12);
+  label(ctx, state.missionComplete ? 'CORRIDOR OPEN' : 'CHARGE THREE BEACONS', x + 14, y + 43, PALETTE.cream, 11);
+  state.rings.forEach((ring, index) => {
+    const yy = y + 70 + index * 39;
+    ctx.strokeStyle = ring.collected ? PALETTE.cyan : PALETTE.gold; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(x + 23, yy - 4, 9, 0, Math.PI * 2); ctx.stroke();
+    if (ring.collected) { ctx.fillStyle = PALETTE.cyan; ctx.beginPath(); ctx.arc(x + 23, yy - 4, 5, 0, Math.PI * 2); ctx.fill(); }
+    label(ctx, '0' + (index + 1) + '  ' + (ring.collected ? 'ONLINE' : 'BEACON'), x + 42, yy, ring.collected ? PALETTE.cyan : PALETTE.cream, 11);
+    bar(ctx, x + 42, yy + 8, 188, ring.progress, ring.collected ? PALETTE.cyan : PALETTE.gold);
+  });
+  const r = state.rival;
+  label(ctx, r.disabled ? 'RIVAL // DISABLED' : 'RIVAL // NEXT ' + Math.max(0, 0.7 - r.attackTimer).toFixed(1) + ' S', x + 14, y + 196, r.disabled ? PALETTE.cyan : PALETTE.red, 10);
+  label(ctx, 'HOLD E NEAR RING · SPACE TO PULSE', x + 14, y + 214, PALETTE.muted, 9);
+}
+function airframeCard(ctx, state, x, y) {
   const p = state.plane;
-  ctx.fillStyle = 'rgba(5,17,31,0.76)'; ctx.fillRect(0, 0, 1280, 70);
-  ctx.fillStyle = '#ffd166'; ctx.fillRect(24, 18, 4, 34);
-  label(ctx, 'FIREBREAK', 40, 39, 24, '#fff1d6', 'left', '800', MONO);
-  label(ctx, 'CANYON AIR TANKER  //  SORTIE 03', 40, 57, 11, '#a9c7c5', 'left', '700', MONO);
-  label(ctx, 'HDG', 640, 20, 10, '#a9c7c5', 'center', '700', MONO);
-  label(ctx, headingName(p.heading), 640, 48, 25, '#fff1d6', 'center', '800', MONO);
-  label(ctx, 'SCORE', 1000, 20, 10, '#a9c7c5', 'left', '700', MONO);
-  label(ctx, String(state.score).padStart(5, '0'), 1000, 49, 25, '#ffd166', 'left', '800', MONO);
-  label(ctx, 'T+' + state.elapsed.toFixed(1) + '  /  ' + Math.ceil(state.timeLeft) + 'S', 1250, 47, 13, '#fff1d6', 'right', '700', MONO);
-
-  panel(ctx, 24, 86, 270, 220, 'MISSION // FIREBREAK', '#ffd166');
-  label(ctx, state.missionComplete ? 'RETURN TO RUNWAY 27' : 'CONTAIN THREE FIRE FRONTS', 40, 139, 15, '#fff1d6', 'left', '800', MONO);
-  for (let i = 0; i < state.fires.length; i += 1) {
-    const fire = state.fires[i];
-    const y = 169 + i * 30;
-    ctx.fillStyle = fire.collected ? '#67e8f9' : i === state.fireIndex ? '#ffd166' : '#6b5b58';
-    ctx.beginPath(); ctx.arc(46, y - 4, 6, 0, Math.PI * 2); ctx.fill();
-    label(ctx, '0' + (i + 1) + '  ' + (fire.collected ? 'CONTAINED' : i === state.fireIndex ? 'BURNING' : 'WAITING'), 62, y, 13, fire.collected ? '#67e8f9' : '#ead7c2', 'left', '700', MONO);
-  }
-  const target = state.fires[Math.min(state.fireIndex, state.fires.length - 1)];
-  const distance = state.missionComplete ? Math.max(0, Math.round(RUNWAY.start - p.z)) : Math.round(Math.hypot(p.x - target.x, p.y - target.y, p.z - target.z));
-  label(ctx, state.missionComplete ? 'RUNWAY 27  ·  ' + distance + ' M' : 'NEXT FIRE  ·  ' + distance + ' M', 40, 270, 14, '#ffd166', 'left', '800', MONO);
-  const instruction = state.scooping ? 'SCOOPING · KEEP WINGS LEVEL' : state.missionComplete ? 'SPEED ≤100 · SINK ≤18' : p.water < FLIGHT.dropCost ? 'LOW WATER · SCOOP BELOW 58 M' : 'HOLD E WITHIN 190 M';
-  label(ctx, instruction, 40, 294, 11, state.scooping ? '#67e8f9' : '#fff1d6', 'left', '700', MONO);
-  if (target && target.progress > 0) bar(ctx, 40, 303, 238, target.progress, '#67e8f9');
-
-  panel(ctx, 986, 86, 270, 250, 'FLIGHT SYSTEMS', '#67e8f9');
-  label(ctx, 'AIRSPEED', 1004, 141, 11, '#a9c7c5', 'left', '700', MONO);
-  label(ctx, String(Math.round(p.speed)), 1004, 176, 34, '#fff1d6', 'left', '800', MONO);
-  label(ctx, 'KT', 1084, 175, 13, '#a9c7c5', 'left', '700', MONO);
-  label(ctx, 'ALTITUDE', 1164, 141, 11, '#a9c7c5', 'left', '700', MONO);
-  label(ctx, String(Math.round(p.y)), 1164, 176, 34, '#fff1d6', 'left', '800', MONO);
-  label(ctx, 'M', 1234, 175, 13, '#a9c7c5', 'left', '700', MONO);
-  label(ctx, 'FUEL', 1004, 207, 12, '#a9c7c5', 'left', '700', MONO);
-  label(ctx, Math.ceil(p.fuel) + '%', 1238, 207, 12, p.fuel < 20 ? '#ff8b75' : '#fff1d6', 'right', '800', MONO);
-  bar(ctx, 1004, 216, 234, p.fuel / FLIGHT.maxFuel, p.fuel < 20 ? '#ff8b75' : '#ffd166');
-  label(ctx, 'WATER', 1004, 240, 12, '#a9c7c5', 'left', '700', MONO);
-  label(ctx, Math.ceil(p.water) + '%', 1238, 240, 12, p.water < FLIGHT.dropCost ? '#ff8b75' : '#67e8f9', 'right', '800', MONO);
-  bar(ctx, 1004, 249, 234, p.water / FLIGHT.maxWater, p.water < FLIGHT.dropCost ? '#ff8b75' : '#67e8f9');
-  label(ctx, 'HULL', 1004, 273, 12, '#a9c7c5', 'left', '700', MONO);
-  label(ctx, Math.ceil(p.hull) + '%', 1238, 273, 12, p.hull < 45 ? '#ff8b75' : '#fff1d6', 'right', '800', MONO);
-  bar(ctx, 1004, 282, 234, p.hull / FLIGHT.maxHull, p.hull < 45 ? '#ff8b75' : '#2a9d8f');
-  label(ctx, 'THROTTLE', 1004, 306, 12, '#a9c7c5', 'left', '700', MONO);
-  label(ctx, Math.round(p.throttle * 100) + '%', 1238, 306, 12, '#fff1d6', 'right', '800', MONO);
-  bar(ctx, 1004, 315, 234, p.throttle, '#e76f51');
-
-  panel(ctx, 24, 548, 270, 140, 'FIRE WEATHER // 700 MS', '#ff8b75');
-  label(ctx, state.missionComplete ? 'CLEAR · LINE CONTAINED' : state.hazard.mode + ' · 700 MS FLARE', 40, 599, 13, state.missionComplete ? '#67e8f9' : '#ffb08e', 'left', '800', MONO);
-  bar(ctx, 40, 612, 238, state.missionComplete ? 0 : clamp(1 - state.hazard.distance / FIRE.range, 0, 1), '#ff6b4a');
-  label(ctx, 'Q  WATER CURTAIN · 8 WATER', 40, 648, 11, state.curtainReady ? '#fff1d6' : '#a9c7c5', 'left', '700', MONO);
-  label(ctx, state.curtainReady ? 'READY' : 'RECHARGING', 278, 648, 11, state.curtainReady ? '#67e8f9' : '#ffd166', 'right', '800', MONO);
-  label(ctx, 'E / CLICK  DROP · LOW PASS SCOOPS', 40, 673, 10, '#fff1d6', 'left', '700', MONO);
-
-  panel(ctx, 316, 576, 648, 112, 'FLIGHT INSTRUMENTS', '#67e8f9');
-  gauge(ctx, 390, 628, 35, p.speed, FLIGHT.maxSpeed, 'SPEED', 'KT', p.speed > FLIGHT.landingSpeed && state.missionComplete ? '#ff8b75' : '#67e8f9');
-  gauge(ctx, 550, 628, 35, p.y, 380, 'ALT', 'M', '#67e8f9');
-  gauge(ctx, 710, 628, 35, Math.abs(p.vy), 30, 'V/S', 'M/S', state.missionComplete && Math.abs(p.vy) > FLIGHT.landingSink ? '#ff8b75' : '#ffd166');
-  gauge(ctx, 870, 628, 35, (p.heading * 180 / Math.PI + 360) % 360, 360, 'HEADING', headingName(p.heading), '#67e8f9');
-  label(ctx, 'P ' + p.pitch.toFixed(2) + '  R ' + p.roll.toFixed(2) + '  WIND ' + state.crosswind.toFixed(1), 940, 625, 11, '#a9c7c5', 'left', '700', MONO);
-  label(ctx, p.stall ? 'STALL' : state.scooping ? 'SCOOP' : state.missionComplete ? 'LANDING' : 'STABLE', 940, 649, 12, p.stall ? '#ff8b75' : '#67e8f9', 'left', '800', MONO);
-  label(ctx, 'BEST ' + String(best).padStart(5, '0'), 940, 671, 10, '#a9c7c5', 'left', '700', MONO);
-
-  panel(ctx, 986, 548, 270, 140, 'PILOT CONTROLS', '#ffd166');
-  label(ctx, 'W / S   THROTTLE', 1004, 599, 12, '#fff1d6', 'left', '700', MONO);
-  label(ctx, 'A / D   BANK · MOUSE STEERS', 1004, 623, 12, '#fff1d6', 'left', '700', MONO);
-  label(ctx, 'I / K   PITCH · E  DROP/SCOOP', 1004, 647, 11, '#fff1d6', 'left', '700', MONO);
-  label(ctx, 'P / ESC PAUSE    R RESTART', 1004, 671, 11, '#a9c7c5', 'left', '700', MONO);
-
-  if (state.bannerTimer > 0 && state.screen === SCREEN_PLAY) {
-    rounded(ctx, 396, 84, 488, 65, 9); ctx.fillStyle = 'rgba(7,20,38,0.9)'; ctx.fill();
-    ctx.strokeStyle = 'rgba(255,209,102,0.4)'; ctx.stroke();
-    label(ctx, state.banner, 640, 113, 18, '#ffd166', 'center', '800', MONO);
-    label(ctx, state.bannerSub, 640, 137, 12, '#fff1d6', 'center', '700', MONO);
-  }
-  if (state.noticeTimer > 0 && state.screen === SCREEN_PLAY) label(ctx, state.notice, 640, 552, 13, '#ffd166', 'center', '800', MONO);
-  if (state.hitFlash > 0) { ctx.fillStyle = 'rgba(255,75,65,' + (state.hitFlash * 0.8) + ')'; ctx.fillRect(0, 0, 1280, 720); }
+  panel(ctx, x, y, 260, 224, p.hull < 50 ? PALETTE.red : PALETTE.gold);
+  label(ctx, 'AIRFRAME // KESTREL-S', x + 14, y + 23, PALETTE.gold, 12);
+  drawAircraftIcon(ctx, x + 58, y + 92, 0.72, p.hull);
+  label(ctx, 'HULL', x + 112, y + 57, PALETTE.muted, 10);
+  big(ctx, Math.round(p.hull) + '%', x + 238, y + 60, 22, p.hull < 50 ? PALETTE.red : PALETTE.cream, 'right');
+  bar(ctx, x + 112, y + 70, 126, p.hull / 100, p.hull < 50 ? PALETTE.red : PALETTE.cyan);
+  label(ctx, 'FUEL', x + 112, y + 99, PALETTE.muted, 10);
+  big(ctx, Math.round(p.fuel) + '%', x + 238, y + 102, 22, PALETTE.cream, 'right');
+  bar(ctx, x + 112, y + 112, 126, p.fuel / 100, PALETTE.gold);
+  label(ctx, 'SOLAR SAIL', x + 112, y + 141, PALETTE.muted, 10);
+  bar(ctx, x + 112, y + 151, 126, p.sail / 100, PALETTE.cyan);
+  label(ctx, p.hull < 50 ? 'FAULT: LIFT ASYMMETRY' : 'SYSTEMS NOMINAL', x + 14, y + 190, p.hull < 50 ? PALETTE.red : PALETTE.cyan, 10);
+  label(ctx, 'THROTTLE ' + Math.round(p.throttle * 100) + '%  ·  ' + (state.missionComplete ? 'LANDING MODE' : 'CRUISE MODE'), x + 14, y + 211, PALETTE.muted, 9);
 }
-
-export function drawTitle(ctx) {
-  rounded(ctx, 46, 164, 390, 292, 12); ctx.fillStyle = 'rgba(6,22,36,0.94)'; ctx.fill();
-  ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 1.5; ctx.stroke();
-  label(ctx, 'A CANYON AIR TANKER', 70, 198, 12, '#67e8f9', 'left', '700', MONO);
-  label(ctx, 'FIREBREAK', 70, 254, 42, '#fff1d6', 'left', '800', MONO);
-  label(ctx, 'SCOOP · DROP · LAND', 70, 300, 15, '#ffd166', 'left', '800', MONO);
-  label(ctx, 'Three fire fronts. One water tank.', 70, 350, 14, '#fff1d6', 'left', '400', FONT);
-  label(ctx, 'Scoop low over the river, drop with E,', 70, 378, 14, '#fff1d6', 'left', '400', FONT);
-  label(ctx, 'then land on mesa runway 27.', 70, 400, 14, '#fff1d6', 'left', '400', FONT);
-  rounded(ctx, 70, 424, 330, 42, 5); ctx.fillStyle = '#e76f51'; ctx.fill();
-  label(ctx, 'ENTER / CLICK · LAUNCH', 235, 451, 14, '#102b46', 'center', '800', MONO);
+function bottomInstruments(ctx, state, width, height) {
+  const p = state.plane;
+  const y = height - 126;
+  panel(ctx, 22, y, 242, 108, PALETTE.cyan);
+  label(ctx, 'AIRSPEED // KNOTS', 36, y + 21, PALETTE.muted, 10);
+  big(ctx, String(Math.round(p.speed * 1.15)).padStart(3, '0'), 36, y + 65, 44, PALETTE.cream);
+  label(ctx, 'KT', 142, y + 63, PALETTE.cyan, 14);
+  label(ctx, 'THROTTLE', 36, y + 88, PALETTE.muted, 9);
+  bar(ctx, 110, y + 81, 132, p.throttle, PALETTE.gold);
+  panel(ctx, width - 264, y, 242, 108, PALETTE.gold);
+  label(ctx, 'ALTITUDE // FEET', width - 250, y + 21, PALETTE.muted, 10);
+  big(ctx, formatNumber(p.y * 8), width - 250, y + 65, 38, PALETTE.cream);
+  label(ctx, 'FT', width - 74, y + 63, PALETTE.gold, 14);
+  label(ctx, 'RUNWAY 09  ·  ' + (Math.max(0, RUNWAY.z - p.z) / 10).toFixed(1) + ' KM', width - 250, y + 91, PALETTE.muted, 10);
+  const gauges = [
+    ['ALT', p.y / 265, String(Math.round(p.y * 8)), PALETTE.cyan],
+    ['V/S', 0.5 + p.pitch, String(Math.round(-p.pitch * 900)), PALETTE.gold],
+    ['FUEL', p.fuel / 100, Math.round(p.fuel) + '%', PALETTE.gold],
+    ['HULL', p.hull / 100, Math.round(p.hull) + '%', p.hull < 50 ? PALETTE.red : PALETTE.cyan],
+    ['SAIL', p.sail / 100, Math.round(p.sail) + '%', PALETTE.cyan]
+  ];
+  gauges.forEach((g, index) => gauge(ctx, 342 + index * 133, y + 48, 37, g[1], g[0], g[2], g[3]));
 }
-
-export function drawResult(ctx, state) {
-  const win = state.screen === SCREEN_WIN;
-  rounded(ctx, 42, 158, 390, 304, 12); ctx.fillStyle = 'rgba(6,22,36,0.94)'; ctx.fill();
-  ctx.strokeStyle = win ? '#67e8f9' : '#ff8b75'; ctx.lineWidth = 1.5; ctx.stroke();
-  label(ctx, win ? 'SORTIE COMPLETE' : 'SORTIE ENDED', 66, 192, 12, win ? '#67e8f9' : '#ff8b75', 'left', '700', MONO);
-  label(ctx, win ? 'FIRE LINE' : 'FIREBREAK', 66, 246, 38, '#fff1d6', 'left', '800', MONO);
-  label(ctx, win ? 'CONTAINED' : 'DOWN', 66, 290, 38, '#fff1d6', 'left', '800', MONO);
-  if (win) {
-    label(ctx, 'LANDING GRADE', 66, 326, 11, '#a9c7c5', 'left', '700', MONO);
-    label(ctx, state.landingGrade, 66, 372, 46, '#ffd166', 'left', '800', MONO);
-    label(ctx, 'TOUCHDOWN ' + state.landingSink.toFixed(1) + ' M/S', 142, 354, 12, '#fff1d6', 'left', '700', MONO);
-    label(ctx, 'HULL ' + Math.round(state.plane.hull) + '% · WATER ' + Math.round(state.plane.water) + '%', 142, 376, 11, '#fff1d6', 'left', '700', MONO);
+function banner(ctx, state, width) {
+  if (!state.banner) return;
+  const y = 82;
+  ctx.fillStyle = 'rgba(12,27,43,0.72)'; ctx.fillRect(width / 2 - 300, y, 600, 48);
+  ctx.strokeStyle = state.screen === SCREEN.OVER ? PALETTE.red : PALETTE.gold; ctx.strokeRect(width / 2 - 300, y, 600, 48);
+  label(ctx, state.banner, width / 2, y + 20, state.screen === SCREEN.OVER ? PALETTE.red : PALETTE.gold, 13, 'center');
+  label(ctx, state.bannerSub, width / 2, y + 38, PALETTE.cream, 10, 'center');
+}
+function overlay(ctx, state, width, height) {
+  if (state.screen === SCREEN.PLAY || state.screen === SCREEN.PAUSED) {
+    if (state.screen === SCREEN.PAUSED) {
+      ctx.fillStyle = 'rgba(8,18,29,0.65)'; ctx.fillRect(0, 0, width, height);
+      big(ctx, 'PAUSED', width / 2, height / 2, 46, PALETTE.cream, 'center');
+      label(ctx, 'P / ESC TO RESUME', width / 2, height / 2 + 32, PALETTE.cyan, 13, 'center');
+    }
+    return;
+  }
+  const win = state.screen === SCREEN.WIN;
+  const title = state.screen === SCREEN.TITLE;
+  const x = width / 2 - 285, y = title ? 164 : 174, w = 570, h = title ? 184 : 208;
+  ctx.fillStyle = 'rgba(10,24,38,0.88)'; ctx.fillRect(x, y, w, h);
+  ctx.strokeStyle = win ? PALETTE.cyan : title ? PALETTE.gold : PALETTE.red; ctx.lineWidth = 2; ctx.strokeRect(x, y, w, h);
+  if (title) {
+    big(ctx, 'AEROLITH', width / 2, y + 58, 46, PALETTE.cream, 'center');
+    label(ctx, 'SOLAR RESCUE // CANYON RELAY', width / 2, y + 86, PALETTE.cyan, 14, 'center');
+    label(ctx, 'ENTER OR CLICK TO LAUNCH', width / 2, y + 125, PALETTE.gold, 15, 'center');
+    label(ctx, 'W/S PITCH · A/D BANK · SHIFT/CTRL THROTTLE · E CHARGE/LAND · SPACE PULSE', width / 2, y + 154, PALETTE.muted, 10, 'center');
   } else {
-    label(ctx, state.overReason, 66, 340, 13, '#ffb08e', 'left', '700', MONO);
-    label(ctx, 'CHECK SPEED, SINK AND HEADING', 66, 366, 11, '#fff1d6', 'left', '700', MONO);
+    big(ctx, win ? 'CORRIDOR COMPLETE' : 'SORTIE ENDED', width / 2, y + 48, 32, win ? PALETTE.cyan : PALETTE.red, 'center');
+    if (win) big(ctx, 'GRADE ' + state.landingGrade, width / 2, y + 105, 44, PALETTE.gold, 'center');
+    label(ctx, win ? 'RUNWAY 09 · TOUCHDOWN · ' + formatNumber(state.score) + ' PTS' : state.overReason, width / 2, y + (win ? 137 : 91), PALETTE.cream, 13, 'center');
+    label(ctx, win ? 'THREE BEACONS ONLINE · RIVAL ' + (state.rival.disabled ? 'DISABLED' : 'EVADED') : 'PRESS R OR ENTER TO RETRY', width / 2, y + (win ? 165 : 123), PALETTE.muted, 11, 'center');
+    label(ctx, 'ENTER / CLICK TO FLY AGAIN', width / 2, y + 190, PALETTE.gold, 12, 'center');
   }
-  label(ctx, 'SCORE ' + String(state.score).padStart(5, '0'), 66, 408, 16, '#ffd166', 'left', '800', MONO);
-  rounded(ctx, 66, 424, 330, 40, 5); ctx.fillStyle = win ? '#67e8f9' : '#e76f51'; ctx.fill();
-  label(ctx, 'R / ENTER · FLY AGAIN', 231, 450, 13, '#102b46', 'center', '800', MONO);
 }
-
-export function drawPause(ctx) {
-  rounded(ctx, 465, 294, 350, 112, 10); ctx.fillStyle = 'rgba(6,22,36,0.94)'; ctx.fill();
-  ctx.strokeStyle = '#ffd166'; ctx.stroke();
-  label(ctx, 'PAUSED', 640, 340, 30, '#fff1d6', 'center', '800', MONO);
-  label(ctx, 'P / ESC OR CLICK TO RESUME', 640, 374, 13, '#67e8f9', 'center', '700', MONO);
+export function drawHud(ctx, state, width, height) {
+  ctx.fillStyle = 'rgba(10,23,37,0.9)'; ctx.fillRect(0, 0, width, 70);
+  label(ctx, 'AEROLITH', 24, 31, PALETTE.cream, 22);
+  label(ctx, 'SOLAR RESCUE FLIGHT SYSTEMS', 24, 51, PALETTE.cyan, 10);
+  headingTape(ctx, state, width);
+  label(ctx, 'SORTIE 07', width - 24, 25, PALETTE.muted, 11, 'right');
+  big(ctx, 'T-' + Math.ceil(state.timeLeft) + ' S', width - 24, 53, 23, state.timeLeft < 20 ? PALETTE.red : PALETTE.gold, 'right');
+  banner(ctx, state, width);
+  missionCard(ctx, state, 22, 142);
+  airframeCard(ctx, state, width - 282, 142);
+  bottomInstruments(ctx, state, width, height);
+  if (state.landingReady && state.screen === SCREEN.PLAY) {
+    ctx.fillStyle = 'rgba(20,65,62,0.9)'; ctx.fillRect(width / 2 - 180, height - 158, 360, 28);
+    label(ctx, 'LANDING WINDOW · PRESS E', width / 2, height - 139, PALETTE.cyan, 13, 'center');
+  }
+  overlay(ctx, state, width, height);
+  if (state.hitFlash > 0) {
+    ctx.strokeStyle = 'rgba(255,111,97,' + Math.min(0.8, state.hitFlash * 4) + ')'; ctx.lineWidth = 12; ctx.strokeRect(0, 0, width, height);
+  }
+  ctx.strokeStyle = 'rgba(245,237,213,0.28)'; ctx.lineWidth = 2; ctx.strokeRect(8, 8, width - 16, height - 16);
 }
