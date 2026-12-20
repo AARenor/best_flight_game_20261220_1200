@@ -1,9 +1,9 @@
-// Compose the storm-coast world, vehicles, mission markers and flown HUD.
+// Compose the canyon world, air tanker, fire fronts and flown HUD.
 import { VIEW } from './config.js';
 import { createCamera } from './camera.js';
 import { drawApproach, drawRunway, drawSky, drawTerrain } from './terrain.js';
 import { drawMissionTargets } from './mission.js';
-import { drawAircraft, drawEffects, drawInterceptor, drawReticle } from './aircraft.js';
+import { drawAircraft, drawEffects, drawReticle } from './aircraft.js';
 import { drawHud, drawPause, drawResult, drawTitle } from './hud.js';
 import { SCREEN_OVER, SCREEN_PAUSED, SCREEN_TITLE, SCREEN_WIN } from './world.js';
 
@@ -18,7 +18,6 @@ export function createRenderer(canvas) {
     drawRunway(ctx, state, camera);
     drawApproach(ctx, state, camera);
     drawMissionTargets(ctx, state, camera);
-    drawInterceptor(ctx, state, camera);
     drawEffects(ctx, state, camera);
     drawAircraft(ctx, state);
     drawReticle(ctx, state, camera);

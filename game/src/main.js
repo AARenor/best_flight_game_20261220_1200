@@ -5,9 +5,8 @@ import { CONFIRM, DECOY, PAUSE, RESTART, createInput } from './input.js';
 import { createRenderer } from './render.js';
 import { stageShot } from './shots.js';
 import {
-  EVENT_CRASH, EVENT_DECOY, EVENT_FIRE, EVENT_HIT, EVENT_INTERCEPTOR_DOWN,
-  EVENT_RECOVERY, EVENT_STALL, EVENT_WIN, SCREEN_OVER, SCREEN_PAUSED,
-  SCREEN_PLAY, SCREEN_TITLE, SCREEN_WIN, createWorld,
+  EVENT_CRASH, EVENT_CURTAIN, EVENT_DAMAGE, EVENT_DROP, EVENT_STALL, EVENT_WIN,
+  SCREEN_OVER, SCREEN_PAUSED, SCREEN_PLAY, SCREEN_TITLE, SCREEN_WIN, createWorld,
 } from './world.js';
 
 const canvas = document.getElementById('game');
@@ -36,7 +35,7 @@ function startFlight() {
   world.state.screen = SCREEN_PLAY;
   input.resetSteering();
   audio.start();
-  announce('Sortie launched. Recover three storm relays with E, then land on runway 27.');
+  announce('Sortie launched. Scoop low over the river, contain three fires with E, then land on runway 27.');
 }
 function handleActions() {
   const actions = input.takeActions();
@@ -52,13 +51,11 @@ function handleActions() {
   return actions;
 }
 function handleEvents(events) {
-  if (events & EVENT_RECOVERY) audio.recovery();
-  if (events & EVENT_FIRE) audio.fire();
-  if (events & EVENT_HIT) audio.hit();
-  if (events & EVENT_DECOY) audio.decoy();
-  if (events & EVENT_INTERCEPTOR_DOWN) announce('Razor disabled. Continue the relief sortie.');
+  if (events & EVENT_DROP) audio.recovery();
+  if (events & EVENT_CURTAIN) audio.decoy();
+  if (events & EVENT_DAMAGE) audio.hit();
   if (events & EVENT_STALL) announce('Stall warning. Lower the nose and add power.');
-  if (events & EVENT_WIN) { saveBest(); audio.win(); announce('Relief complete. Landing grade ' + world.state.landingGrade + '. Press R or Enter to fly again.'); }
+  if (events & EVENT_WIN) { saveBest(); audio.win(); announce('Fire line contained. Landing grade ' + world.state.landingGrade + '. Press R or Enter to fly again.'); }
   if (events & EVENT_CRASH) { audio.crash(); announce('Sortie ended: ' + world.state.overReason + '. Press R or Enter to retry.'); }
 }
 function controls() {
@@ -66,8 +63,8 @@ function controls() {
   const throttleInput = input.throttle();
   return {
     throttle: Math.max(0, Math.min(1, p.throttle + throttleInput * STEP * 1.35)),
-    pitch: input.pitch(), roll: input.roll(), fire: input.fire(),
-    tractor: input.recover(), decoy: false,
+    pitch: input.pitch(), roll: input.roll(),
+    tractor: input.recover() || input.fire(), curtain: false,
   };
 }
 function frame(now) {
@@ -75,13 +72,13 @@ function frame(now) {
   last = now;
   input.setScreen(world.state.screen);
   const actions = handleActions();
-  if (actions & DECOY) world.state.pendingDecoy = true;
+  if (actions & DECOY) world.state.pendingCurtain = true;
   if (world.state.screen === SCREEN_PLAY) {
     accumulator += dt;
     while (accumulator >= STEP && world.state.screen === SCREEN_PLAY) {
       const current = controls();
-      current.decoy = Boolean(world.state.pendingDecoy);
-      world.state.pendingDecoy = false;
+      current.curtain = Boolean(world.state.pendingCurtain);
+      world.state.pendingCurtain = false;
       world.step(STEP, current);
       handleEvents(world.state.events);
       accumulator -= STEP;
@@ -95,14 +92,14 @@ function frame(now) {
 function statusSnapshot() {
   const s = world.state;
   return {
-    screen: s.screen, score: s.score, elapsed: s.elapsed, beacons: s.beaconIndex,
+    screen: s.screen, score: s.score, elapsed: s.elapsed, fires: s.fireIndex,
     missionComplete: s.missionComplete, x: s.plane.x, y: s.plane.y, z: s.plane.z,
-    speed: s.plane.speed, fuel: s.plane.fuel, hull: s.plane.hull,
-    reason: s.overReason, grade: s.landingGrade,
+    speed: s.plane.speed, fuel: s.plane.fuel, hull: s.plane.hull, water: s.plane.water,
+    scooping: s.scooping, reason: s.overReason, grade: s.landingGrade,
   };
 }
-window.__nimbusStatus = statusSnapshot;
-window.__nimbus = { world, startFlight };
+window.__firebreakStatus = statusSnapshot;
+window.__firebreak = { world, startFlight };
 
 if (shot) {
   stageShot(shot, world);
@@ -116,6 +113,6 @@ if (shot) {
   });
 } else {
   renderer.draw(world.state, best);
-  announce('NIMBUS VEIL ready. Press Enter or click to launch.');
+  announce('FIREBREAK ready. Press Enter or click to launch.');
   requestAnimationFrame(frame);
 }

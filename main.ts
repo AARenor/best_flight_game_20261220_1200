@@ -1,4 +1,4 @@
-// Publish the static storm-relief game and its deterministic dossier.
+// Publish the static canyon firefighting game and its deterministic dossier.
 import { cpSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
