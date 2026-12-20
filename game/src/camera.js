@@ -12,7 +12,7 @@ export function createCamera(state, width, height) {
 }
 export function project(camera, point) {
   const depth = point.z - camera.z;
-  if (depth <= 24) return null;
+  if (depth < 45) return null;
   const scale = camera.focal / depth;
   return {
     x: camera.width * 0.5 + (point.x - camera.x) * scale,

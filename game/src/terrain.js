@@ -1,249 +1,153 @@
-// Original low-poly storm terrain, runway, delivery rings and world-anchored effects.
+// Original low-poly archipelago, runway, beacon rings and world-anchored effects.
 import { PALETTE, RUNWAY } from './config.js';
 import { project } from './camera.js';
 import { clamp, seededRandom } from './random.js';
 
 export function createTerrain(seed) {
   const random = seededRandom(seed * 31 + 7);
-  const ridgeSpecs = [
-    [2800, 390, '#8198a4'], [2200, 330, '#647f8d'], [1700, 280, '#496b78'],
-    [1250, 230, '#315663'], [850, 180, '#244652']
-  ];
-  const ridges = ridgeSpecs.map(([z, height, color], layer) => {
-    const peaks = [];
-    for (let i = 0; i <= 18; i += 1) {
-      const x = -2400 + i * 270;
-      const peak = height * (0.42 + random() * 0.72) + Math.sin(i * 1.7 + layer) * 35;
-      peaks.push({ x, y: peak });
-    }
-    return { z, color, peaks, layer };
-  });
-  const trees = Array.from({ length: 92 }, () => ({
-    x: (random() - 0.5) * 1900, z: 80 + random() * 2600,
-    size: 18 + random() * 32, tone: random()
-  }));
-  const clouds = Array.from({ length: 12 }, () => ({
-    x: random() * 1500 - 100, y: 60 + random() * 170,
-    scale: 0.55 + random() * 1.1, speed: 0.2 + random() * 0.5
-  }));
-  const rain = Array.from({ length: 74 }, () => ({
-    x: random() * 1280, y: random() * 720, length: 8 + random() * 20, speed: 0.4 + random() * 0.8
-  }));
-  return { ridges, trees, clouds, rain, phase: random() * Math.PI * 2 };
+  const ridges = Array.from({ length: 4 }, (_, layer) => Array.from({ length: 19 }, (_, index) => ({
+    x: index * 82 - 120, y: 80 + random() * (150 + layer * 35), width: 100 + random() * 150
+  })));
+  const clouds = Array.from({ length: 14 }, () => ({ x: random() * 1500 - 100, y: 70 + random() * 220, size: 35 + random() * 90, speed: 0.3 + random() }));
+  const trees = Array.from({ length: 85 }, () => ({ x: random() * 1500 - 100, y: 410 + random() * 280, size: 5 + random() * 15 }));
+  return { ridges, clouds, trees, river: random() * 240 - 120, stars: Array.from({ length: 70 }, () => ({ x: random() * 1280, y: random() * 300, a: 0.25 + random() * 0.65 })) };
 }
 function polygon(ctx, points, fill, stroke = null, width = 1) {
-  const valid = points.filter(Boolean);
-  if (valid.length < 3) return;
-  ctx.beginPath();
-  ctx.moveTo(valid[0].x, valid[0].y);
-  for (let i = 1; i < valid.length; i += 1) ctx.lineTo(valid[i].x, valid[i].y);
-  ctx.closePath();
-  if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+  ctx.beginPath(); ctx.moveTo(points[0][0], points[0][1]);
+  for (let i = 1; i < points.length; i += 1) ctx.lineTo(points[i][0], points[i][1]);
+  ctx.closePath(); ctx.fillStyle = fill; ctx.fill();
   if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = width; ctx.stroke(); }
 }
-function line(ctx, a, b, color, width = 1) {
-  if (!a || !b) return;
-  ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y);
-  ctx.strokeStyle = color; ctx.lineWidth = width; ctx.stroke();
-}
-function text(ctx, value, x, y, size, color, align = 'center') {
-  ctx.font = '700 ' + size + 'px Arial, sans-serif';
-  ctx.textAlign = align;
-  ctx.fillStyle = color;
-  ctx.fillText(value, x, y);
-}
 export function drawSky(ctx, state, camera, terrain) {
-  const w = camera.width, h = camera.height;
-  const storm = state.selectedMission === 2;
-  const gradient = ctx.createLinearGradient(0, 0, 0, h);
-  gradient.addColorStop(0, storm ? '#101a31' : '#172b48');
-  gradient.addColorStop(0.42, storm ? '#3c566d' : '#6f9fae');
-  gradient.addColorStop(0.72, storm ? '#9b7f78' : '#e7b67f');
-  gradient.addColorStop(1, storm ? '#c18b70' : '#f5d49a');
-  ctx.fillStyle = gradient; ctx.fillRect(0, 0, w, h);
-  const sunX = w * 0.76 - state.plane.x * 0.05;
-  const sunY = h * 0.22;
-  const glow = ctx.createRadialGradient(sunX, sunY, 4, sunX, sunY, 130);
-  glow.addColorStop(0, 'rgba(255,248,203,0.95)');
-  glow.addColorStop(0.25, 'rgba(255,214,143,0.45)');
-  glow.addColorStop(1, 'rgba(255,190,120,0)');
-  ctx.fillStyle = glow; ctx.fillRect(sunX - 140, sunY - 140, 280, 280);
-  ctx.fillStyle = storm ? '#d7c4b2' : '#fff4c8'; ctx.beginPath(); ctx.arc(sunX, sunY, 30, 0, Math.PI * 2); ctx.fill();
+  const night = state.contractIndex === 2;
+  const gradient = ctx.createLinearGradient(0, 0, 0, 480);
+  gradient.addColorStop(0, night ? '#101a38' : '#5f9fbd');
+  gradient.addColorStop(0.55, night ? '#293c5b' : '#a7d4d5');
+  gradient.addColorStop(1, night ? '#b16f68' : '#f2c48f');
+  ctx.fillStyle = gradient; ctx.fillRect(0, 0, 1280, 720);
+  if (night) {
+    for (const star of terrain.stars) { ctx.globalAlpha = star.a; ctx.fillStyle = '#f5edd5'; ctx.fillRect(star.x, star.y, 2, 2); }
+    ctx.globalAlpha = 1;
+  }
+  const sunX = night ? 1030 : 1010; const sunY = night ? 142 : 156;
+  const glow = ctx.createRadialGradient(sunX, sunY, 8, sunX, sunY, 100);
+  glow.addColorStop(0, night ? 'rgba(245,237,213,0.9)' : 'rgba(255,244,193,0.95)');
+  glow.addColorStop(0.25, night ? 'rgba(245,237,213,0.25)' : 'rgba(255,197,110,0.38)');
+  glow.addColorStop(1, 'rgba(255,197,110,0)'); ctx.fillStyle = glow; ctx.fillRect(sunX - 110, sunY - 110, 220, 220);
+  ctx.fillStyle = night ? '#f5edd5' : '#fff0b5'; ctx.beginPath(); ctx.arc(sunX, sunY, night ? 25 : 34, 0, Math.PI * 2); ctx.fill();
   for (const cloud of terrain.clouds) {
-    const x = ((cloud.x - state.plane.z * cloud.speed + 200) % 1500 + 1500) % 1500 - 100;
-    const y = cloud.y + state.plane.y * 0.08;
-    ctx.fillStyle = storm ? 'rgba(32,48,68,0.42)' : 'rgba(240,238,216,0.23)';
-    ctx.beginPath();
-    ctx.ellipse(x, y, 70 * cloud.scale, 17 * cloud.scale, 0, 0, Math.PI * 2);
-    ctx.ellipse(x + 45 * cloud.scale, y - 10 * cloud.scale, 48 * cloud.scale, 20 * cloud.scale, 0, 0, Math.PI * 2);
-    ctx.ellipse(x - 42 * cloud.scale, y + 3 * cloud.scale, 42 * cloud.scale, 13 * cloud.scale, 0, 0, Math.PI * 2);
-    ctx.fill();
+    const x = ((cloud.x - state.plane.z * cloud.speed * 0.12 + 1600) % 1600) - 160;
+    const y = cloud.y + Math.sin(state.plane.z * 0.002 + cloud.x) * 8;
+    ctx.globalAlpha = night ? 0.16 : 0.25; ctx.fillStyle = night ? '#a7b4d0' : '#f5edd5';
+    ctx.beginPath(); ctx.ellipse(x, y, cloud.size * 1.8, cloud.size * 0.42, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(x + cloud.size * 0.55, y - cloud.size * 0.2, cloud.size, cloud.size * 0.5, 0, 0, Math.PI * 2); ctx.fill();
   }
-  if (storm) {
-    ctx.strokeStyle = 'rgba(196,220,229,0.22)'; ctx.lineWidth = 1;
-    for (const drop of terrain.rain) {
-      const x = (drop.x + state.elapsed * 90 * drop.speed) % 1280;
-      const y = (drop.y + state.elapsed * 240 * drop.speed) % 720;
-      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - 5, y + drop.length); ctx.stroke();
-    }
-  }
+  ctx.globalAlpha = 1;
 }
-function drawGround(ctx, state, camera) {
-  const rows = [3000, 2500, 2050, 1650, 1300, 1000, 760, 540, 340, 170, 0];
-  const columns = [-2200, -1100, 0, 1100, 2200];
-  for (let r = 0; r < rows.length - 1; r += 1) {
-    for (let c = 0; c < columns.length - 1; c += 1) {
-      const zA = rows[r] + state.plane.z * 0.08;
-      const zB = rows[r + 1] + state.plane.z * 0.08;
-      const points = [
-        project(camera, { x: columns[c], y: 0, z: zA }), project(camera, { x: columns[c + 1], y: 0, z: zA }),
-        project(camera, { x: columns[c + 1], y: 0, z: zB }), project(camera, { x: columns[c], y: 0, z: zB })
-      ];
-      const colors = state.selectedMission === 2 ? ['#354f55', '#3d5859', '#2e484f', '#465e5b'] : ['#527b73', '#5b8478', '#496f6c', '#62887a'];
-      polygon(ctx, points, colors[(r + c) % colors.length], 'rgba(179,205,174,0.12)');
-    }
+export function drawLandscape(ctx, state, camera, terrain) {
+  const p = state.plane; const horizon = 296;
+  const colors = state.contractIndex === 2 ? ['#34445a', '#263b48', '#1b3540', '#122c35'] : ['#6c8f92', '#527b7d', '#315f63', '#1e4b50'];
+  for (let layer = 0; layer < terrain.ridges.length; layer += 1) {
+    const points = [[-100, horizon + 80]];
+    const shift = p.x * (0.08 + layer * 0.04) + p.z * (0.008 + layer * 0.003);
+    for (const peak of terrain.ridges[layer]) points.push([peak.x - shift, horizon - peak.y * (0.42 + layer * 0.1)]);
+    points.push([1500, horizon + 80]); polygon(ctx, points, colors[layer]);
+    ctx.globalAlpha = 0.22; ctx.strokeStyle = '#d7cfab'; ctx.lineWidth = 2; ctx.stroke(); ctx.globalAlpha = 1;
   }
-  const left = [], right = [];
-  for (const z of rows) {
-    const worldZ = z + state.plane.z * 0.08;
-    const center = Math.sin(worldZ * 0.004 + state.terrain.phase) * 170;
-    left.push(project(camera, { x: center - 72, y: 4, z: worldZ }));
-    right.push(project(camera, { x: center + 72, y: 4, z: worldZ }));
+  const ground = ctx.createLinearGradient(0, horizon, 0, 720);
+  ground.addColorStop(0, state.contractIndex === 2 ? '#1b3540' : '#3f7775');
+  ground.addColorStop(1, state.contractIndex === 2 ? '#0d2029' : '#173f4b');
+  ctx.fillStyle = ground; ctx.fillRect(0, horizon, 1280, 720 - horizon);
+  ctx.globalAlpha = 0.28; ctx.strokeStyle = '#8df4df'; ctx.lineWidth = 1;
+  for (let i = 0; i < 15; i += 1) {
+    const y = horizon + Math.pow(i / 15, 1.7) * 430;
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(1280, y + Math.sin(i + p.z * 0.001) * 5); ctx.stroke();
   }
-  polygon(ctx, left.concat(right.reverse()), '#3b8892', 'rgba(156,238,218,0.35)', 2);
-  ctx.strokeStyle = 'rgba(179,238,222,0.28)'; ctx.lineWidth = 2;
-  for (let i = 0; i < left.length - 1; i += 1) line(ctx, left[i], left[i + 1], 'rgba(179,238,222,0.28)', 2);
-}
-function drawRidges(ctx, state, camera) {
-  const ordered = state.terrain.ridges.slice().sort((a, b) => b.z - a.z);
-  for (const ridge of ordered) {
-    const z = ridge.z + state.plane.z * 0.08;
-    const peaks = ridge.peaks.map((peak) => project(camera, { x: peak.x, y: peak.y, z }));
-    if (peaks.some((point) => !point)) continue;
-    const baseLeft = project(camera, { x: -2400, y: -130, z });
-    const baseRight = project(camera, { x: 2400, y: -130, z });
-    polygon(ctx, peaks.concat([baseRight, baseLeft]), ridge.color, 'rgba(19,43,55,0.35)', 2);
-    for (let i = 0; i < peaks.length - 1; i += 1) {
-      const base = project(camera, { x: ridge.peaks[i + 1].x, y: -80, z });
-      line(ctx, peaks[i], base, 'rgba(202,214,190,0.13)', 1);
-      if (i % 2 === 0) polygon(ctx, [peaks[i], peaks[i + 1], base], 'rgba(20,48,57,0.13)');
-      if (i % 3 === 0) {
-        const snow = { x: (peaks[i].x + peaks[i + 1].x) / 2, y: (peaks[i].y + peaks[i + 1].y) / 2 + 12 };
-        polygon(ctx, [peaks[i], peaks[i + 1], snow], 'rgba(224,231,214,0.28)');
-      }
-    }
+  for (let i = -8; i <= 8; i += 1) {
+    ctx.beginPath(); ctx.moveTo(640 + i * 42 - p.x * 0.1, horizon); ctx.lineTo(640 + i * 170 - p.x * 0.5, 720); ctx.stroke();
   }
-}
-function drawTrees(ctx, state, camera) {
-  const trees = state.terrain.trees.slice().sort((a, b) => b.z - a.z);
-  for (const tree of trees) {
-    const z = tree.z + state.plane.z * 0.08;
-    const base = project(camera, { x: tree.x, y: 0, z });
-    const top = project(camera, { x: tree.x, y: tree.size, z });
-    if (!base || !top || base.scale < 0.08 || base.scale > 2.8) continue;
-    const width = tree.size * base.scale * 0.42;
-    line(ctx, base, top, '#403f35', Math.max(1, base.scale * 3));
-    polygon(ctx, [{ x: top.x, y: top.y }, { x: top.x - width, y: base.y }, { x: top.x + width, y: base.y }], tree.tone > 0.5 ? '#294f4d' : '#3f6651');
-    polygon(ctx, [{ x: top.x, y: top.y + width * 0.7 }, { x: top.x - width * 0.7, y: base.y + width * 0.2 }, { x: top.x + width * 0.7, y: base.y + width * 0.2 }], tree.tone > 0.5 ? '#3d6758' : '#58785a');
+  ctx.globalAlpha = 1;
+  const riverX = 640 + terrain.river - p.x * 0.18;
+  polygon(ctx, [[riverX - 35, horizon], [riverX + 40, horizon], [riverX + 190, 720], [riverX - 170, 720]], state.contractIndex === 2 ? '#24465b' : '#4b9a9b', '#8df4df', 2);
+  ctx.globalAlpha = 0.35; ctx.strokeStyle = '#d7f5e8';
+  for (let i = 0; i < 8; i += 1) { const y = horizon + 35 + i * 47; ctx.beginPath(); ctx.moveTo(riverX - 20 - i * 13, y); ctx.lineTo(riverX + 25 + i * 15, y + 4); ctx.stroke(); }
+  ctx.globalAlpha = 1;
+  for (const tree of terrain.trees) {
+    const x = ((tree.x - p.x * 0.3 - p.z * 0.02 + 1600) % 1600) - 160;
+    const y = tree.y; const s = tree.size;
+    ctx.fillStyle = state.contractIndex === 2 ? '#102b32' : '#1d4c4d';
+    polygon(ctx, [[x, y - s * 2.4], [x - s * 0.65, y], [x + s * 0.65, y]], ctx.fillStyle);
+    ctx.fillStyle = '#102c35'; ctx.fillRect(x - 1, y, 2, s * 0.7);
   }
-}
-export function drawRunway(ctx, state, camera) {
-  const z0 = RUNWAY.z - RUNWAY.length / 2;
-  const z1 = RUNWAY.z + RUNWAY.length / 2;
-  const x0 = RUNWAY.x - RUNWAY.width / 2;
-  const x1 = RUNWAY.x + RUNWAY.width / 2;
-  const corners = [
-    project(camera, { x: x0, y: RUNWAY.y, z: z0 }), project(camera, { x: x1, y: RUNWAY.y, z: z0 }),
-    project(camera, { x: x1, y: RUNWAY.y, z: z1 }), project(camera, { x: x0, y: RUNWAY.y, z: z1 })
-  ];
-  polygon(ctx, corners, '#263b48', '#d7cfab', 3);
-  for (let z = z0 + 20; z < z1; z += 44) {
-    line(ctx, project(camera, { x: 0, y: RUNWAY.y + 1, z }), project(camera, { x: 0, y: RUNWAY.y + 1, z: z + 22 }), '#f5dd9b', 3);
-  }
-  for (const x of [x0, x1]) {
-    for (let z = z0; z <= z1; z += 55) {
-      const point = project(camera, { x, y: RUNWAY.y + 5, z });
-      if (point) { ctx.fillStyle = '#8df4df'; ctx.beginPath(); ctx.arc(point.x, point.y, Math.max(2, point.scale * 4), 0, Math.PI * 2); ctx.fill(); }
-    }
-  }
-  for (let i = -2; i <= 2; i += 1) {
-    const point = project(camera, { x: i * 25, y: RUNWAY.y + 2, z: z0 + 12 });
-    if (point) { ctx.fillStyle = '#f5edd5'; ctx.fillRect(point.x - 3 * point.scale, point.y - 2, 6 * point.scale, 4); }
-  }
-  const label = project(camera, { x: 0, y: RUNWAY.y + 8, z: z0 + 30 });
-  if (label) text(ctx, 'RUNWAY 27', label.x, label.y - 12, Math.max(10, 18 * label.scale), '#f5edd5');
-}
-function drawRing(ctx, camera, ring) {
-  const center = project(camera, ring);
-  if (!center) return;
-  const radius = ring.radius * center.scale;
-  if (radius < 5 || radius > 500) return;
-  const fuel = ring.kind === 'fuel';
-  const color = ring.collected ? '#8df4df' : fuel ? '#8df4df' : '#ffc56e';
-  ctx.save();
-  ctx.shadowColor = color;
-  ctx.shadowBlur = ring.collected ? 12 : 22;
-  ctx.strokeStyle = ring.collected ? 'rgba(141,244,223,0.38)' : color;
-  ctx.lineWidth = Math.max(3, radius * 0.07);
-  ctx.beginPath(); ctx.ellipse(center.x, center.y, radius, radius * 0.82, 0, 0, Math.PI * 2); ctx.stroke();
-  ctx.shadowBlur = 0;
-  ctx.strokeStyle = ring.collected ? '#8df4df' : '#fff0b5';
-  ctx.lineWidth = Math.max(2, radius * 0.025);
-  ctx.beginPath(); ctx.ellipse(center.x, center.y, radius * 0.78, radius * 0.64, 0, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * ring.progress); ctx.stroke();
-  ctx.setLineDash([5, 9]);
-  ctx.strokeStyle = 'rgba(245,237,213,0.65)';
-  ctx.beginPath(); ctx.ellipse(center.x, center.y, radius * 1.13, radius * 0.93, 0, 0, Math.PI * 2); ctx.stroke();
-  ctx.setLineDash([]);
-  line(ctx, { x: center.x - radius * 0.25, y: center.y }, { x: center.x + radius * 0.25, y: center.y }, 'rgba(245,237,213,0.7)', 2);
-  line(ctx, { x: center.x, y: center.y - radius * 0.2 }, { x: center.x, y: center.y + radius * 0.2 }, 'rgba(245,237,213,0.7)', 2);
-  const label = ring.collected ? (fuel ? 'CACHE' : 'POD') + ' ' + (ring.id + 1) + ' · DELIVERED' : (fuel ? 'FUEL CACHE' : 'RELIEF POD ' + (ring.id + 1)) + ' · ' + Math.round(ring.progress * 100) + '%';
-  text(ctx, label, center.x, center.y - radius * 0.98, Math.max(10, Math.min(18, radius * 0.16)), ring.collected ? '#8df4df' : '#fff0b5');
-  ctx.restore();
-}
-function drawRival(ctx, state, camera) {
-  const r = state.rival;
-  if (!r.active) return;
-  const point = project(camera, r);
-  if (!point) return;
-  const size = clamp(34 * point.scale, 12, 64);
-  ctx.save(); ctx.translate(point.x, point.y); ctx.rotate(Math.sin(state.elapsed * 2) * 0.08);
-  ctx.fillStyle = r.disabled ? '#65747a' : '#b84f4d';
-  ctx.strokeStyle = r.disabled ? '#a7b4b2' : '#ffb06b'; ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.moveTo(0, -size * 0.35); ctx.lineTo(size * 0.75, 0); ctx.lineTo(size * 0.25, size * 0.35); ctx.lineTo(0, size * 0.18); ctx.lineTo(-size * 0.25, size * 0.35); ctx.lineTo(-size * 0.75, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = '#172b48'; ctx.fillRect(-size * 0.18, -size * 0.18, size * 0.36, size * 0.28);
-  ctx.strokeStyle = '#d7cfab'; ctx.beginPath(); ctx.moveTo(-size, -size * 0.4); ctx.lineTo(size, -size * 0.4); ctx.stroke();
-  ctx.restore();
-  text(ctx, r.disabled ? 'RIVAL · DISABLED' : 'RIVAL · ' + Math.round(r.hull) + '%', point.x, point.y - size - 12, 12, r.disabled ? '#a7c4c5' : '#ffb06b');
-  if (!r.disabled) {
-    ctx.fillStyle = 'rgba(16,28,45,0.8)'; ctx.fillRect(point.x - 42, point.y + size + 7, 84, 5);
-    ctx.fillStyle = '#ff6f61'; ctx.fillRect(point.x - 42, point.y + size + 7, 84 * (1 - r.attackTimer / 0.7), 5);
-  }
-}
-export function drawLandscape(ctx, state, camera) {
-  drawGround(ctx, state, camera);
-  drawRidges(ctx, state, camera);
-  drawTrees(ctx, state, camera);
   drawRunway(ctx, state, camera);
 }
+function drawRunway(ctx, state, camera) {
+  const z0 = RUNWAY.z; const z1 = RUNWAY.z + RUNWAY.length;
+  const a = project(camera, { x: RUNWAY.x - RUNWAY.width / 2, y: RUNWAY.y, z: z0 });
+  const b = project(camera, { x: RUNWAY.x + RUNWAY.width / 2, y: RUNWAY.y, z: z0 });
+  const c = project(camera, { x: RUNWAY.x + RUNWAY.width / 2, y: RUNWAY.y, z: z1 });
+  const d = project(camera, { x: RUNWAY.x - RUNWAY.width / 2, y: RUNWAY.y, z: z1 });
+  if (!a || !b || !c || !d) return;
+  polygon(ctx, [[d.x, d.y], [c.x, c.y], [b.x, b.y], [a.x, a.y]], '#263b48', '#d7cfab', 3);
+  const centerNear = project(camera, { x: RUNWAY.x, y: RUNWAY.y + 1, z: z0 });
+  const centerFar = project(camera, { x: RUNWAY.x, y: RUNWAY.y + 1, z: z1 });
+  if (centerNear && centerFar) {
+    ctx.strokeStyle = '#f5edd5'; ctx.lineWidth = Math.max(2, centerNear.scale * 3); ctx.setLineDash([18, 15]);
+    ctx.beginPath(); ctx.moveTo(centerFar.x, centerFar.y); ctx.lineTo(centerNear.x, centerNear.y); ctx.stroke(); ctx.setLineDash([]);
+  }
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 8; i += 1) {
+      const point = project(camera, { x: RUNWAY.x + side * (RUNWAY.width / 2 + 8), y: RUNWAY.y + 4, z: z0 + i * RUNWAY.length / 7 });
+      if (point) { ctx.fillStyle = i % 2 ? '#ffc56e' : '#8df4df'; ctx.beginPath(); ctx.arc(point.x, point.y, clamp(point.scale * 3, 2, 7), 0, Math.PI * 2); ctx.fill(); }
+    }
+  }
+  const label = project(camera, { x: RUNWAY.x, y: RUNWAY.y + 2, z: z0 + 45 });
+  if (label && label.scale < 2.5) { ctx.fillStyle = '#f5edd5'; ctx.font = '900 ' + clamp(label.scale * 22, 12, 34) + 'px monospace'; ctx.textAlign = 'center'; ctx.fillText(RUNWAY.name, label.x, label.y); }
+}
 export function drawTargets(ctx, state, camera) {
-  for (const ring of state.rings) drawRing(ctx, camera, ring);
-  drawRival(ctx, state, camera);
+  const nextRing = state.rings.find((ring) => !ring.collected && !ring.missed && ring.z > state.plane.z - 80);
+  for (const ring of state.rings) {
+    const point = project(camera, ring); if (!point) continue;
+    const radius = clamp(ring.r * point.scale, 12, 230); const squash = 0.58;
+    ctx.save(); ctx.translate(point.x, point.y); ctx.scale(1, squash);
+    ctx.globalAlpha = ring.collected ? 0.35 : 0.95;
+    ctx.strokeStyle = ring.collected ? '#8df4df' : ring.missed ? '#a7c4c5' : '#ffc56e'; ctx.lineWidth = clamp(point.scale * 7, 3, 12);
+    ctx.shadowColor = ctx.strokeStyle; ctx.shadowBlur = 18; ctx.beginPath(); ctx.arc(0, 0, radius, 0, Math.PI * 2); ctx.stroke();
+    ctx.shadowBlur = 0; ctx.lineWidth = 2; ctx.setLineDash([8, 12]); ctx.beginPath(); ctx.arc(0, 0, radius * 0.78, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+    ctx.restore(); ctx.globalAlpha = 1;
+    if (ring === nextRing) {
+      const text = 'BEACON ' + String(ring.id + 1).padStart(2, '0'); const labelY = point.y - radius * squash - 18;
+      ctx.textAlign = 'center'; ctx.font = '900 15px monospace'; ctx.lineWidth = 4; ctx.strokeStyle = '#101c2d'; ctx.strokeText(text, point.x, labelY);
+      ctx.fillStyle = '#f5edd5'; ctx.fillText(text, point.x, labelY);
+      ctx.font = '12px monospace'; ctx.fillStyle = '#a7c4c5'; ctx.fillText(Math.max(0, Math.round(ring.z - state.plane.z)) + ' M', point.x, point.y + radius * squash + 22);
+    }
+  }
+  const cache = state.cache; const cp = project(camera, cache);
+  if (cp && !cache.collected) {
+    ctx.save(); ctx.translate(cp.x, cp.y); ctx.rotate(Math.PI / 4); ctx.fillStyle = '#8df4df'; ctx.shadowColor = '#8df4df'; ctx.shadowBlur = 16; ctx.fillRect(-10, -10, 20, 20); ctx.restore();
+    ctx.fillStyle = '#8df4df'; ctx.font = '12px monospace'; ctx.textAlign = 'center'; ctx.fillText('FUEL CACHE', cp.x, cp.y - 22);
+  }
+  const glider = state.glider; const gp = project(camera, glider);
+  if (gp && state.plane.z > 1050 && state.plane.z < 1510) {
+    ctx.save(); ctx.translate(gp.x, gp.y); ctx.scale(clamp(gp.scale, 0.4, 1.5), clamp(gp.scale, 0.4, 1.5));
+    polygon(ctx, [[0, -28], [8, -4], [42, 10], [40, 17], [7, 10], [5, 28], [-5, 28], [-7, 10], [-40, 17], [-42, 10], [-8, -4]], state.rescued ? '#8df4df' : '#f5edd5', '#ef8c55', 2);
+    ctx.restore(); ctx.fillStyle = state.rescued ? '#8df4df' : '#ffc56e'; ctx.font = '900 13px monospace'; ctx.textAlign = 'center';
+    const gliderLabel = state.rescued ? 'GLIDER SECURED' : 'STRANDED GLIDER // HOLD E'; const gliderLabelX = clamp(gp.x - 220, 330, 950);
+    ctx.lineWidth = 4; ctx.strokeStyle = '#101c2d'; ctx.strokeText(gliderLabel, gliderLabelX, gp.y - 42); ctx.fillText(gliderLabel, gliderLabelX, gp.y - 42);
+    if (!state.rescued && state.rescueProgress > 0) { ctx.fillStyle = '#101c2d'; ctx.fillRect(gp.x - 55, gp.y + 35, 110, 8); ctx.fillStyle = '#8df4df'; ctx.fillRect(gp.x - 55, gp.y + 35, 110 * state.rescueProgress / 1.4, 8); }
+  }
 }
 export function drawEffects(ctx, state, camera) {
   for (const tracer of state.tracers) {
-    const a = project(camera, tracer.from), b = project(camera, tracer.to);
-    if (!a || !b) continue;
-    ctx.globalAlpha = clamp(tracer.life / tracer.maxLife, 0, 1);
-    line(ctx, a, b, tracer.hostile ? '#ff6f61' : '#8df4df', tracer.hostile ? 4 : 3);
-    ctx.fillStyle = tracer.hostile ? '#ff6f61' : '#8df4df'; ctx.beginPath(); ctx.arc(b.x, b.y, 5, 0, Math.PI * 2); ctx.fill();
+    const a = project(camera, tracer.from); const b = project(camera, tracer.to); if (!a || !b) continue;
+    ctx.globalAlpha = clamp(tracer.life / tracer.maxLife, 0, 1); ctx.strokeStyle = tracer.hostile ? '#ff6f61' : '#8df4df'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
   }
   ctx.globalAlpha = 1;
   for (const number of state.numbers) {
-    const point = project(camera, number);
-    if (!point) continue;
-    ctx.globalAlpha = clamp(number.life / number.maxLife, 0, 1);
-    ctx.font = '900 20px monospace'; ctx.textAlign = 'center';
-    ctx.lineWidth = 5; ctx.strokeStyle = '#101c2d'; ctx.strokeText(number.text, point.x, point.y);
+    const point = project(camera, number); if (!point) continue;
+    const alpha = clamp(number.life / number.maxLife, 0, 1);
+    ctx.globalAlpha = alpha; ctx.font = '900 20px monospace'; ctx.textAlign = 'center'; ctx.lineWidth = 5; ctx.strokeStyle = '#101c2d'; ctx.strokeText(number.text, point.x, point.y);
     ctx.fillStyle = number.color || PALETTE.cream; ctx.fillText(number.text, point.x, point.y);
   }
   ctx.globalAlpha = 1;

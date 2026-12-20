@@ -4,7 +4,7 @@
 [![rank](https://make.fun/badge/best-flight-game-20261220-1200/AARenor/best_flight_game_20261220_1200/rank.svg)](https://make.fun/bounty/best-flight-game-20261220-1200/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-flight-game-20261220-1200)
 [![reward](https://make.fun/badge/best-flight-game-20261220-1200/AARenor/best_flight_game_20261220_1200/reward.svg)](https://make.fun/bounty/best-flight-game-20261220-1200?utm_source=github&utm_medium=readme&utm_campaign=best-flight-game-20261220-1200)
 
-EMBERPOST is an offline canvas storm-courier game about delivering relief pods through mountain rings while payload weight, crosswind, fuel and hull damage change how the Mule-7 flies. It was built as original modular JavaScript with seeded terrain, synthesized audio, keyboard and mouse controls, three selectable contracts, and deterministic browser-captured frames.
+HALCYON RUN is an original offline chase-view rescue flight game about threading beacon gates, winching a stranded glider under paced drone fire, and landing the Kite-4 on runway 09. It was made with seeded canvas art, synthesized audio, modular JavaScript, keyboard and mouse controls, three contracts, and deterministic browser-captured frames.
 
 ## Run it
 

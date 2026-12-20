@@ -1,4 +1,4 @@
-// Publish EMBERPOST's static game and deterministic dossier with Node's standard library.
+// Publish HALCYON RUN's static game and deterministic dossier with Node's standard library.
 import { cpSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';

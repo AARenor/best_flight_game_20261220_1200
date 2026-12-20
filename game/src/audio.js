@@ -8,28 +8,22 @@ export function createAudio() {
       context = context || new (window.AudioContext || window.webkitAudioContext)();
       if (context.state === 'suspended') context.resume();
       if (!engine) {
-        engine = context.createOscillator();
-        gain = context.createGain();
-        engine.type = 'sawtooth';
-        engine.frequency.value = 72;
-        gain.gain.value = 0.014;
-        engine.connect(gain).connect(context.destination);
-        engine.start();
+        engine = context.createOscillator(); gain = context.createGain();
+        engine.type = 'sawtooth'; gain.gain.value = 0.002;
+        engine.connect(gain); gain.connect(context.destination); engine.start();
       }
     } catch { context = null; }
   }
   function cue(kind) {
-    if (!context || !gain) return;
-    const oscillator = context.createOscillator();
-    const envelope = context.createGain();
-    const now = context.currentTime;
+    if (!context) return;
+    const oscillator = context.createOscillator(); const volume = context.createGain();
     oscillator.type = kind === 'hit' ? 'square' : 'sine';
-    oscillator.frequency.setValueAtTime(kind === 'win' ? 660 : kind === 'hit' ? 110 : 440, now);
-    oscillator.frequency.exponentialRampToValueAtTime(kind === 'win' ? 990 : 220, now + 0.18);
-    envelope.gain.setValueAtTime(0.04, now);
-    envelope.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
-    oscillator.connect(envelope).connect(context.destination);
-    oscillator.start(now); oscillator.stop(now + 0.23);
+    oscillator.frequency.setValueAtTime(kind === 'hit' ? 92 : kind === 'win' ? 660 : 420, context.currentTime);
+    oscillator.frequency.exponentialRampToValueAtTime(kind === 'win' ? 990 : 180, context.currentTime + 0.18);
+    volume.gain.setValueAtTime(0.035, context.currentTime);
+    volume.gain.exponentialRampToValueAtTime(0.001, context.currentTime + 0.2);
+    oscillator.connect(volume); volume.connect(context.destination);
+    oscillator.start(); oscillator.stop(context.currentTime + 0.21);
   }
   return {
     start, cue,

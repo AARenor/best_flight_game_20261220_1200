@@ -1,158 +1,120 @@
-// Contracts, relief-pod deliveries, paced rival fire, and runway landing rules.
-import { RING_Z, RUNWAY, SCREEN } from './config.js';
+// Beacon contracts, rescue winch, paced rival fire, and runway landing rules.
+import { MISSION_SECONDS, RIVAL_CYCLE, RING_Z, RUNWAY, SCREEN } from './config.js';
 import { clamp, distance3, seededRandom } from './random.js';
 
-export const CONTRACTS = [
-  { name: 'RIDGE RELAY', code: 'EP-07', pods: 3, fuelCache: false, wind: 12, rival: true, fuel: 100, brief: 'Deliver 3 relief pods through the ridge rings.' },
-  { name: 'RIVER RUN', code: 'EP-12', pods: 2, fuelCache: true, wind: 17, rival: false, fuel: 88, brief: 'Deliver 2 pods and collect the river fuel cache.' },
-  { name: 'NIGHT FREIGHT', code: 'EP-19', pods: 3, fuelCache: false, wind: 21, rival: true, fuel: 68, brief: 'Deliver 3 pods through a low-fuel night squall.' }
-];
-
-export function createMission(seed, contractIndex = 0) {
-  const random = seededRandom(seed * 17 + 91 + contractIndex * 101);
-  const contract = CONTRACTS[contractIndex] || CONTRACTS[0];
-  return {
-    contract,
-    rings: RING_Z.map((z, index) => ({
-      id: index,
-      kind: contract.fuelCache && index === 1 ? 'fuel' : 'pod',
-      x: (random() - 0.5) * 190,
-      y: 125 + random() * 55,
-      z,
-      radius: 92,
-      progress: 0,
-      dwell: 0,
-      collected: false
-    })),
-    rival: {
-      x: 170 + random() * 100, y: 185, z: 650, baseX: 220,
-      hull: 100, disabled: !contract.rival, attackTimer: 0, pulseCooldown: 0,
-      active: contract.rival
-    }
-  };
+export function addNumber(state, point, text, color = '#f5edd5') {
+  state.numbers.push({ x: point.x, y: point.y, z: point.z, text, color, life: 1.35, maxLife: 1.35 });
 }
-
-export function resetMission(state) {
-  const mission = createMission(state.seed, state.selectedMission);
-  state.contract = mission.contract;
-  state.rings = mission.rings;
-  state.rival = mission.rival;
+export function addTracer(state, from, to, hostile = true) {
+  state.tracers.push({ from: { ...from }, to: { ...to }, life: 0.28, maxLife: 0.28, hostile });
 }
-
-function collectRing(state, ring, events) {
-  ring.collected = true;
-  ring.progress = 1;
-  const p = state.plane;
-  if (ring.kind === 'fuel') {
-    p.fuel = Math.min(100, p.fuel + 32);
-    state.score += 350;
-    state.banner = 'RIVER CACHE // FUEL +32';
-    state.bannerSub = 'THE RIVER RUN CONTINUES · ' + state.rings.filter((item) => item.collected).length + ' / 3';
-    state.numbers.push({ x: ring.x, y: ring.y + 35, z: ring.z, text: '+32 FUEL', life: 1.5, maxLife: 1.5, color: '#8df4df' });
-  } else {
-    p.cargo = Math.max(0, p.cargo - 1);
-    state.score += 500;
-    state.banner = 'POD ' + String(ring.id + 1).padStart(2, '0') + ' // DELIVERED';
-    state.bannerSub = 'MASS -18 KG · HANDLING IMPROVES · ' + state.rings.filter((item) => item.collected).length + ' / 3';
-    state.numbers.push({ x: ring.x, y: ring.y + 35, z: ring.z, text: '-18 KG  +500', life: 1.5, maxLife: 1.5, color: '#8df4df' });
-  }
-  state.bannerTimer = 3.2;
-  events.push('delivery');
-  if (state.rings.every((item) => item.collected)) {
-    state.missionComplete = true;
-    state.banner = 'RUNWAY 27 // LANDING CLEARED';
-    state.bannerSub = 'DESCEND · REDUCE THROTTLE · PRESS E AT THE THRESHOLD';
-    state.bannerTimer = 6;
-    events.push('corridor');
-  }
+function banner(state, title, sub = '') {
+  state.banner = title; state.bannerSub = sub; state.bannerTimer = 3.2;
 }
-
-function rivalAttack(state, events) {
-  const p = state.plane;
-  const r = state.rival;
-  const damage = 3 + Math.floor(state.elapsed / 24) % 3;
-  p.hull = Math.max(0, p.hull - damage);
-  state.hitFlash = 0.22;
-  state.cameraShake = 0.16;
-  state.tracers.push({ from: { x: r.x, y: r.y, z: r.z }, to: { x: p.x, y: p.y, z: p.z + 25 }, life: 0.32, maxLife: 0.32, hostile: true });
-  state.numbers.push({ x: p.x + 30, y: p.y + 28, z: p.z + 40, text: '-' + damage + ' HULL', life: 1.25, maxLife: 1.25, color: '#ff6f61' });
-  events.push('damage');
-}
-
-function updateRival(state, dt, controls, events) {
-  const p = state.plane;
-  const r = state.rival;
-  r.pulseCooldown = Math.max(0, r.pulseCooldown - dt);
-  if (!r.active || r.disabled) return;
-  r.x = r.baseX + Math.sin(state.elapsed * 0.72) * 95;
-  r.y = 175 + Math.sin(state.elapsed * 0.43) * 24;
-  const range = distance3(p, r);
-  if (controls.pulse && r.pulseCooldown <= 0 && range < 380) {
-    r.pulseCooldown = 0.7;
-    r.hull = Math.max(0, r.hull - 25);
-    state.tracers.push({ from: { x: p.x, y: p.y, z: p.z + 20 }, to: { x: r.x, y: r.y, z: r.z }, life: 0.28, maxLife: 0.28, hostile: false });
-    state.numbers.push({ x: r.x, y: r.y + 30, z: r.z, text: '-25 DRONE', life: 1.1, maxLife: 1.1, color: '#ffc56e' });
-    events.push('pulse');
-    if (r.hull <= 0) {
-      r.disabled = true;
-      state.score += 300;
-      state.banner = 'RIVAL DRONE // DISABLED';
-      state.bannerSub = '+300 · THE STORM CORRIDOR IS YOURS';
-      state.bannerTimer = 3;
-      events.push('disable');
-    }
-  }
-  if (range < 500 && p.z < r.z + 120) {
-    r.attackTimer += dt;
-    if (r.attackTimer >= 0.7) {
-      r.attackTimer -= 0.7;
-      rivalAttack(state, events);
-    }
-  } else r.attackTimer = Math.min(r.attackTimer, 0.69);
-}
-
-export function landingGrade(state) {
-  const p = state.plane;
-  if (p.speed < 90 && p.y < RUNWAY.y + 65 && p.hull > 50) return 'A';
-  if (p.speed < 120 && p.y < RUNWAY.y + 110) return 'B';
-  return 'C';
-}
-
-function finishLanding(state, events, automatic = false) {
-  state.screen = SCREEN.WIN;
-  state.landingGrade = automatic ? 'C' : landingGrade(state);
-  state.score += state.landingGrade === 'A' ? 1200 : state.landingGrade === 'B' ? 800 : 400;
-  state.banner = 'TOUCHDOWN // CONTRACT COMPLETE';
-  state.bannerSub = 'RUNWAY 27 · GRADE ' + state.landingGrade + ' · ' + state.score + ' PTS';
+function endSortie(state, events, won, reason) {
+  state.screen = won ? SCREEN.WIN : SCREEN.OVER;
+  state.overReason = reason;
+  state.winReason = won ? reason : '';
+  state.banner = won ? 'TOUCHDOWN // CONTRACT COMPLETE' : 'SORTIE ENDED';
+  state.bannerSub = reason + ' · PRESS R TO FLY AGAIN';
   state.bannerTimer = 99;
-  events.push('win');
+  events.push(won ? 'win' : 'crash');
 }
-
+export function resetMission(state) {
+  const random = seededRandom(state.seed * 17 + state.contractIndex * 101 + 3);
+  const contract = state.contract;
+  state.elapsed = 0; state.timeLeft = MISSION_SECONDS; state.score = 0;
+  state.beacons = 0; state.rescued = false; state.rescueProgress = 0; state.rescueMissed = false;
+  state.phase = 'beacons'; state.landingReady = false; state.landingAttempted = false;
+  state.landing = null; state.overReason = ''; state.winReason = '';
+  state.plane = { x: 0, y: 180, z: 0, speed: 108, heading: 0, roll: 0, pitch: 0, throttle: 0.64, fuel: contract.fuel, hull: 100, payload: 42 };
+  state.rings = RING_Z.map((z, index) => ({
+    id: index, x: index === 0 ? 0 : (random() - 0.5) * 230,
+    y: index === 0 ? 180 : 135 + random() * 115, z, r: 112,
+    collected: false, missed: false
+  }));
+  state.cache = { x: -125, y: 132, z: 885, collected: false };
+  state.glider = { x: 80, y: 150, z: 1320 };
+  state.rival = { x: 170, y: 220, z: 430, hull: 100, disabled: false, attackTimer: RIVAL_CYCLE, pulseCooldown: 0, active: contract.rival };
+  state.numbers = []; state.tracers = []; state.particles = [];
+  state.banner = contract.name + ' // ' + contract.code;
+  state.bannerSub = contract.brief; state.bannerTimer = 4;
+  state.hitFlash = 0; state.cameraShake = 0; state.weather = { wind: contract.wind, cloud: 0.35 + random() * 0.35 };
+}
+export function updateRival(state, dt, controls, events) {
+  const r = state.rival; const p = state.plane;
+  if (!r.active || r.disabled || state.screen !== SCREEN.PLAY) return;
+  r.attackTimer -= dt; r.pulseCooldown = Math.max(0, r.pulseCooldown - dt);
+  r.x = p.x + 155 + Math.sin(state.elapsed * 1.7) * 85;
+  r.y = p.y + 42 + Math.cos(state.elapsed * 1.3) * 55;
+  r.z = p.z + 300 + Math.sin(state.elapsed * 0.8) * 55;
+  if (controls.pulse && r.pulseCooldown <= 0) {
+    r.pulseCooldown = 1.15;
+    if (Math.abs(p.x - r.x) < 230 && Math.abs(p.y - r.y) < 170) {
+      r.hull = Math.max(0, r.hull - 25);
+      addNumber(state, r, '-25 DRONE', '#ffc56e'); state.score += 100;
+      addTracer(state, { x: p.x, y: p.y, z: p.z + 20 }, r, false); events.push('pulse');
+      if (r.hull === 0) { r.disabled = true; state.score += 300; banner(state, 'RIVAL DRONE DISABLED', '+300 // CORRIDOR CLEAR'); }
+    } else { addNumber(state, r, 'PULSE // MISS', '#a7c4c5'); events.push('pulse'); }
+  }
+  if (r.attackTimer <= 0) {
+    r.attackTimer += RIVAL_CYCLE;
+    if (state.elapsed > 4 && distance3(p, r) < 900) {
+      const random = seededRandom(state.seed + Math.floor(state.elapsed * 10) * 19);
+      const damage = 4 + Math.floor(random() * 6);
+      p.hull = Math.max(0, p.hull - damage); state.hitFlash = 0.22; state.cameraShake = 0.16;
+      addNumber(state, { x: p.x + 28, y: p.y + 30, z: p.z + 35 }, '-' + damage + ' HULL', '#ff6f61');
+      addTracer(state, r, { x: p.x, y: p.y, z: p.z + 20 }, true); events.push('hit');
+      if (p.hull <= 0) endSortie(state, events, false, 'HULL FAILURE // RIVAL FIRE');
+    }
+  }
+}
 export function updateMission(state, dt, controls, events) {
+  if (state.screen !== SCREEN.PLAY) return;
   const p = state.plane;
   for (const ring of state.rings) {
-    if (ring.collected) continue;
-    const near = Math.abs(p.z - ring.z) < 120 && Math.hypot(p.x - ring.x, p.y - ring.y) < ring.radius + 55;
-    if (near) {
-      ring.dwell += dt * (controls.interact ? 3.2 : 1);
-      ring.progress = clamp(ring.dwell / 0.55, 0, 1);
-      if (ring.progress >= 1) collectRing(state, ring, events);
-    } else {
-      ring.dwell = Math.max(0, ring.dwell - dt * 1.7);
-      ring.progress = clamp(ring.dwell / 0.55, 0, 1);
+    if (!ring.collected && !ring.missed && Math.abs(p.z - ring.z) < 58 && Math.hypot(p.x - ring.x, p.y - ring.y) < ring.r) {
+      ring.collected = true; state.beacons += 1; state.score += 250;
+      addNumber(state, ring, '+250 BEACON', '#8df4df'); events.push('beacon');
+      banner(state, 'BEACON ' + String(ring.id + 1).padStart(2, '0') + ' // CLEAN PASS', 'THROTTLE AND TURN DISCIPLINE LOGGED');
+    } else if (!ring.collected && !ring.missed && p.z > ring.z + 80) {
+      ring.missed = true; banner(state, 'BEACON ' + String(ring.id + 1).padStart(2, '0') + ' // MISSED', 'CORRECT FOR THE NEXT GATE');
     }
   }
-  updateRival(state, dt, controls, events);
-  if (state.missionComplete && p.z > RUNWAY.z - 180) {
-    state.landingReady = true;
-    if (controls.interact && p.y < RUNWAY.y + 130 && p.speed < 140) finishLanding(state, events);
-    else if (p.z > RUNWAY.z + RUNWAY.length * 0.58) finishLanding(state, events, true);
+  if (!state.cache.collected && distance3(p, state.cache) < 115) {
+    state.cache.collected = true; p.fuel = Math.min(100, p.fuel + 28); state.score += 100;
+    addNumber(state, state.cache, '+28 FUEL', '#8df4df'); events.push('fuel');
+    banner(state, 'RIVER CACHE // FUEL TRANSFER', '+28 FUEL · KEEP THE NOSE LEVEL');
   }
-  if (!state.missionComplete && p.z > RUNWAY.z + 360) {
-    state.screen = SCREEN.OVER;
-    state.overReason = 'CONTRACT CORRIDOR MISSED';
-    state.banner = 'SORTIE ENDED';
-    state.bannerSub = state.overReason + ' · PRESS R TO RETRY';
-    events.push('crash');
+  state.phase = p.z < 1210 ? 'beacons' : !state.rescued && p.z < 1490 ? 'rescue' : 'landing';
+  if (state.phase === 'rescue') {
+    const near = distance3(p, state.glider) < 270;
+    if (near && controls.interact) state.rescueProgress = Math.min(1.4, state.rescueProgress + dt);
+    else state.rescueProgress = Math.max(0, state.rescueProgress - dt * 0.65);
+    if (state.rescueProgress >= 1.4 && !state.rescued) {
+      state.rescued = true; p.payload = 18; state.score += 500; events.push('rescue');
+      addNumber(state, state.glider, '+500 RESCUE', '#8df4df');
+      banner(state, 'GLIDER SECURED // WINCH COMPLETE', 'PAYLOAD 18 KG · RUNWAY 09 AHEAD');
+    }
+  } else if (p.z > 1450 && !state.rescued) state.rescueMissed = true;
+  if (p.z > RUNWAY.z - 170) {
+    state.phase = 'landing'; state.landingReady = true;
+    const aligned = Math.abs(p.x - RUNWAY.x) < 125 && p.y < 112 && p.speed < 148 && Math.abs(p.roll) < 0.42;
+    if (controls.interact && !state.landingAttempted) {
+      state.landingAttempted = true;
+      if (aligned) {
+        const quality = p.speed < 92 && p.y < 65 ? 'GREASER' : 'FIRM TOUCHDOWN';
+        state.landing = { quality, speed: p.speed, altitude: p.y, roll: p.roll };
+        state.score += Math.max(100, Math.round(700 - p.speed * 2 + state.beacons * 100));
+        endSortie(state, events, true, 'RUNWAY ' + RUNWAY.name + ' // ' + quality);
+      } else {
+        endSortie(state, events, false, !aligned && p.speed >= 148 ? 'TOUCHDOWN TOO FAST' : 'RUNWAY ALIGNMENT LOST');
+      }
+    } else if (p.z > RUNWAY.z + 85 && aligned) {
+      state.landing = { quality: 'ASSISTED TOUCHDOWN', speed: p.speed, altitude: p.y, roll: p.roll };
+      state.score += 400; endSortie(state, events, true, 'RUNWAY ' + RUNWAY.name + ' // ASSISTED TOUCHDOWN');
+    } else if (p.z > RUNWAY.z + RUNWAY.length * 0.72) {
+      endSortie(state, events, false, 'RUNWAY OVERRUN // E TO LAND');
+    }
   }
 }

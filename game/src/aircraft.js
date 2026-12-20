@@ -1,94 +1,51 @@
-// The original Mule-7 high-wing storm courier, drawn as layered vector hardware.
+// The original Kite-4 high-wing rescue aircraft and rival vector hardware.
 import { PALETTE } from './config.js';
+import { project } from './camera.js';
+import { clamp } from './random.js';
 
 function path(ctx, points, fill, stroke = null, width = 1) {
   ctx.beginPath(); ctx.moveTo(points[0][0], points[0][1]);
   for (let i = 1; i < points.length; i += 1) ctx.lineTo(points[i][0], points[i][1]);
-  ctx.closePath();
-  if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+  ctx.closePath(); ctx.fillStyle = fill; ctx.fill();
   if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = width; ctx.stroke(); }
 }
-function panelLines(ctx, points, color) {
-  ctx.strokeStyle = color; ctx.lineWidth = 1;
-  for (const pair of points) {
-    ctx.beginPath(); ctx.moveTo(pair[0], pair[1]); ctx.lineTo(pair[2], pair[3]); ctx.stroke();
-  }
-}
-function pod(ctx, x, y, scale, delivered) {
+export function drawAircraftIcon(ctx, x, y, scale = 1, hull = 100) {
   ctx.save(); ctx.translate(x, y); ctx.scale(scale, scale);
-  ctx.globalAlpha = delivered ? 0.22 : 1;
-  path(ctx, [[-25, -10], [18, -10], [28, 0], [18, 12], [-25, 12], [-32, 0]], delivered ? '#65747a' : '#ef8c55', '#263b48', 2);
-  ctx.fillStyle = delivered ? '#a7b4b2' : '#f5edd5'; ctx.fillRect(-17, -5, 28, 4);
-  ctx.fillStyle = '#263b48'; ctx.font = '700 8px monospace'; ctx.textAlign = 'center'; ctx.fillText(delivered ? 'SENT' : 'RELIEF', 0, 7);
-  ctx.restore();
+  path(ctx, [[0, -34], [7, -12], [34, 4], [34, 12], [8, 7], [6, 28], [16, 34], [14, 39], [0, 35], [-14, 39], [-16, 34], [-6, 28], [-8, 7], [-34, 12], [-34, 4], [-7, -12]], hull < 50 ? '#ef8c55' : '#8df4df', '#d7cfab', 1.5);
+  ctx.fillStyle = '#173e50'; ctx.fillRect(-3, -23, 6, 28); ctx.restore();
 }
 export function drawAircraft(ctx, state, width, height) {
-  const p = state.plane;
-  const shake = state.cameraShake > 0 ? Math.sin(state.elapsed * 93) * state.cameraShake * 22 : 0;
-  const x = width * 0.5 + p.roll * 72 + shake;
-  const y = height * 0.61 + p.pitch * 64;
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.rotate(-p.roll * 0.28);
-  const scale = state.cameraMode ? 0.82 : 1.0;
-  ctx.scale(scale, scale);
-  ctx.shadowColor = 'rgba(8,20,30,0.5)'; ctx.shadowBlur = 24; ctx.shadowOffsetY = 15;
-  // High wing and its built-up ribs.
-  path(ctx, [[-250, -18], [-176, -42], [-48, -28], [0, -12], [48, -28], [176, -42], [250, -18], [178, 14], [48, 2], [0, 18], [-48, 2], [-178, 14]], '#d7d7bd', '#263b48', 3);
-  ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
-  path(ctx, [[-236, -17], [-174, -34], [-58, -21], [-48, 2], [-176, 8]], '#2d8f92', '#173e50', 2);
-  path(ctx, [[236, -17], [174, -34], [58, -21], [48, 2], [176, 8]], '#2d8f92', '#173e50', 2);
-  path(ctx, [[-214, -15], [-168, -27], [-76, -17], [-68, -3], [-170, 1]], '#75d4c5');
-  path(ctx, [[214, -15], [168, -27], [76, -17], [68, -3], [170, 1]], '#75d4c5');
-  panelLines(ctx, [[-190, -18, -182, 3], [-148, -25, -142, 1], [-106, -22, -102, -1], [190, -18, 182, 3], [148, -25, 142, 1], [106, -22, 102, -1]], 'rgba(16,52,64,0.55)');
-  // Wing struts and cargo pods make the payload legible in the chase view.
-  ctx.strokeStyle = '#263b48'; ctx.lineWidth = 4;
-  ctx.beginPath(); ctx.moveTo(-142, 4); ctx.lineTo(-74, 92); ctx.moveTo(142, 4); ctx.lineTo(74, 92); ctx.stroke();
-  pod(ctx, -156, 42, 0.82, p.cargo < 3);
-  pod(ctx, 156, 42, 0.82, p.cargo < 2);
-  pod(ctx, 0, 112, 0.72, p.cargo < 1);
-  // Tailplane.
-  path(ctx, [[-44, 82], [-122, 112], [-112, 130], [-28, 108], [0, 114], [28, 108], [112, 130], [122, 112], [44, 82]], '#e8e2c8', '#263b48', 3);
-  path(ctx, [[-112, 112], [-92, 105], [-86, 121], [-112, 130]], '#ef8c55');
-  path(ctx, [[112, 112], [92, 105], [86, 121], [112, 130]], '#ef8c55');
-  // Fuselage, cockpit and panel seams.
-  path(ctx, [[0, -158], [32, -112], [40, -30], [32, 80], [15, 120], [-15, 120], [-32, 80], [-40, -30], [-32, -112]], '#f5edd5', '#263b48', 3);
-  path(ctx, [[0, -148], [14, -105], [16, 74], [0, 104], [-16, 74], [-14, -105]], '#d7e2d4');
-  path(ctx, [[-32, -30], [-54, 62], [-30, 84], [-15, 120], [-15, 20]], '#c4cdbd', '#263b48', 2);
-  path(ctx, [[32, -30], [54, 62], [30, 84], [15, 120], [15, 20]], '#c4cdbd', '#263b48', 2);
-  path(ctx, [[-23, -84], [0, -116], [23, -84], [19, -42], [-19, -42]], '#173e50', '#8df4df', 2);
-  path(ctx, [[-16, -80], [0, -102], [16, -80], [13, -54], [-13, -54]], '#6fb4bd');
-  path(ctx, [[-8, -77], [0, -90], [8, -77]], 'rgba(245,237,213,0.65)');
-  ctx.fillStyle = '#ef8c55'; ctx.fillRect(-35, 36, 70, 9);
-  ctx.fillStyle = '#263b48'; ctx.font = '700 12px monospace'; ctx.textAlign = 'center'; ctx.fillText('MULE-7', 0, 68);
-  panelLines(ctx, [[-22, -20, 22, -20], [-25, 2, 25, 2], [-20, 84, 20, 84]], 'rgba(38,59,72,0.45)');
-  // Twin propellers and navigation lights.
+  const p = state.plane; const lowered = state.screen === 'win' || state.screen === 'title';
+  const x = width * 0.5 + p.roll * 24; const y = height * (lowered ? 0.65 : 0.59) + p.pitch * 22;
+  ctx.save(); ctx.translate(x, y); ctx.rotate(-p.roll * 0.32); ctx.scale(1.12, 1.12);
+  ctx.globalAlpha = 0.25; ctx.fillStyle = '#071a25'; ctx.beginPath(); ctx.ellipse(0, 116, 128, 20, 0, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1;
+  path(ctx, [[-142, 18], [-136, 2], [-42, -18], [-26, -72], [0, -104], [26, -72], [42, -18], [136, 2], [142, 18], [46, 16], [28, 58], [12, 74], [-12, 74], [-28, 58], [-46, 16]], '#d7cfab', '#102c3b', 3);
+  path(ctx, [[-136, 3], [-42, -13], [-30, 2], [-48, 14], [-132, 18]], '#8df4df', '#3b7f83', 2);
+  path(ctx, [[136, 3], [42, -13], [30, 2], [48, 14], [132, 18]], '#8df4df', '#3b7f83', 2);
+  path(ctx, [[0, -104], [18, -62], [14, 46], [0, 76], [-14, 46], [-18, -62]], '#f5edd5', '#102c3b', 2);
+  path(ctx, [[0, -86], [11, -54], [9, -22], [-9, -22], [-11, -54]], '#173e50', '#8df4df', 2);
+  ctx.fillStyle = '#8df4df'; ctx.globalAlpha = 0.65; ctx.fillRect(-7, -50, 14, 5); ctx.globalAlpha = 1;
+  path(ctx, [[-12, 74], [-44, 92], [-42, 101], [0, 86], [42, 101], [44, 92], [12, 74]], '#ef8c55', '#102c3b', 2);
+  ctx.fillStyle = '#173e50'; ctx.fillRect(-112, 4, 34, 13); ctx.fillRect(78, 4, 34, 13);
+  ctx.fillStyle = '#ffc56e'; ctx.fillRect(-108, 7, 26, 4); ctx.fillRect(82, 7, 26, 4);
+  ctx.strokeStyle = '#6f9ea4'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(-112, 22); ctx.lineTo(-40, 22); ctx.moveTo(40, 22); ctx.lineTo(112, 22); ctx.stroke();
   for (const side of [-1, 1]) {
-    const px = side * 112, py = -30;
-    ctx.fillStyle = '#263b48'; ctx.beginPath(); ctx.arc(px, py, 10, 0, Math.PI * 2); ctx.fill();
-    ctx.save(); ctx.translate(px, py); ctx.rotate(state.elapsed * 28 * side);
-    ctx.strokeStyle = 'rgba(245,237,213,0.82)'; ctx.lineWidth = 4;
-    ctx.beginPath(); ctx.moveTo(-34, 0); ctx.lineTo(34, 0); ctx.moveTo(0, -10); ctx.lineTo(0, 10); ctx.stroke();
-    ctx.restore();
+    ctx.fillStyle = side < 0 ? '#ff6f61' : '#8df4df'; ctx.shadowColor = ctx.fillStyle; ctx.shadowBlur = 12; ctx.beginPath(); ctx.arc(side * 137, 12, 5, 0, Math.PI * 2); ctx.fill(); ctx.shadowBlur = 0;
   }
-  ctx.fillStyle = '#ff6f61'; ctx.beginPath(); ctx.arc(-240, -17, 5, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#8df4df'; ctx.beginPath(); ctx.arc(240, -17, 5, 0, Math.PI * 2); ctx.fill();
-  if (p.hull < 55) {
-    ctx.strokeStyle = '#ff6f61'; ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.moveTo(28, 12); ctx.lineTo(42, 26); ctx.lineTo(32, 38); ctx.lineTo(48, 52); ctx.stroke();
-    ctx.fillStyle = 'rgba(255,111,97,0.35)';
-    ctx.beginPath(); ctx.arc(48, 42 - (state.elapsed * 20 % 35), 14, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = 'rgba(40,48,55,0.42)';
-    ctx.beginPath(); ctx.arc(58, 20 - (state.elapsed * 13 % 45), 20, 0, Math.PI * 2); ctx.fill();
-  }
+  ctx.fillStyle = '#102c3b'; ctx.font = '900 12px monospace'; ctx.textAlign = 'center'; ctx.fillText('KITE-4', 0, 44);
+  ctx.fillStyle = '#ef8c55'; ctx.fillRect(-31, 54, 18, 8); ctx.fillRect(13, 54, 18, 8);
   ctx.restore();
-  ctx.font = '700 11px monospace'; ctx.textAlign = 'center'; ctx.fillStyle = PALETTE.cream;
-  ctx.fillText('MULE-7  //  EMBERPOST', x, y + 151 * scale);
+  if (!lowered) { ctx.fillStyle = '#f5edd5'; ctx.font = '11px monospace'; ctx.textAlign = 'center'; ctx.fillText('KITE-4 // HALCYON', x, y + 135); }
 }
-export function drawAircraftIcon(ctx, x, y, scale, hull, cargo = 0) {
-  ctx.save(); ctx.translate(x, y); ctx.scale(scale, scale);
-  path(ctx, [[0, -42], [8, -12], [42, 8], [42, 17], [8, 10], [6, 34], [18, 42], [0, 38], [-18, 42], [-6, 34], [-8, 10], [-42, 17], [-42, 8], [-8, -12]], hull < 50 ? '#ef8c55' : '#8df4df', '#d7cfab', 1.5);
-  ctx.fillStyle = '#173e50'; ctx.fillRect(-3, -25, 6, 35);
-  for (let i = 0; i < cargo; i += 1) { ctx.fillStyle = '#ef8c55'; ctx.fillRect(-30 + i * 22, 22, 14, 7); }
+export function drawRival(ctx, state, camera) {
+  const r = state.rival; if (!r.active || r.disabled) return;
+  const point = project(camera, r); if (!point) return;
+  const scale = clamp(point.scale * 0.72, 0.35, 1.35);
+  ctx.save(); ctx.translate(point.x, point.y); ctx.scale(scale, scale); ctx.rotate(Math.sin(state.elapsed * 2) * 0.08);
+  path(ctx, [[0, -24], [12, -8], [38, -2], [38, 8], [10, 8], [6, 25], [-6, 25], [-10, 8], [-38, 8], [-38, -2], [-12, -8]], '#3b2635', '#ff6f61', 2);
+  ctx.fillStyle = '#ff6f61'; ctx.fillRect(-28, -2, 16, 5); ctx.fillRect(12, -2, 16, 5);
+  ctx.strokeStyle = '#ffc56e'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-30, -12); ctx.lineTo(30, -12); ctx.stroke();
   ctx.restore();
+  ctx.textAlign = 'center'; ctx.font = '900 12px monospace'; ctx.fillStyle = '#ff6f61'; ctx.fillText('RIVAL // 700 MS', point.x, point.y - 38 * scale);
+  ctx.fillStyle = '#101c2d'; ctx.fillRect(point.x - 42, point.y + 32 * scale, 84, 6); ctx.fillStyle = '#ff6f61'; ctx.fillRect(point.x - 42, point.y + 32 * scale, 84 * r.hull / 100, 6);
 }

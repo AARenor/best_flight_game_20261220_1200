@@ -2,50 +2,42 @@
 export function createInput(canvas) {
   const keys = new Set();
   const pressed = new Set();
-  const mouse = { x: 0, y: 0, active: false, down: false };
+  const mouse = { x: 0, y: 0, active: false, down: false, clicked: false };
   const actionFor = (code) => ({
     Enter: 'confirm', Space: 'pulse', KeyE: 'interact', KeyR: 'restart',
-    KeyP: 'pause', Escape: 'pause', KeyC: 'camera',
-    Digit1: 'mission1', Digit2: 'mission2', Digit3: 'mission3'
+    KeyP: 'pause', Escape: 'pause', Digit1: 'one', Digit2: 'two', Digit3: 'three'
   })[code];
-  const onKey = (event, down) => {
-    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(event.code)) event.preventDefault();
-    if (down && !keys.has(event.code)) {
-      const action = actionFor(event.code);
-      if (action) pressed.add(action);
-    }
-    if (down) keys.add(event.code); else keys.delete(event.code);
-  };
-  const onMove = (event) => {
+  window.addEventListener('keydown', (event) => {
+    const action = actionFor(event.code);
+    if (action || ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyW', 'KeyS', 'KeyA', 'KeyD'].includes(event.code)) event.preventDefault();
+    if (!keys.has(event.code) && action) pressed.add(action);
+    keys.add(event.code);
+  });
+  window.addEventListener('keyup', (event) => keys.delete(event.code));
+  const locate = (event) => {
     const rect = canvas.getBoundingClientRect();
-    mouse.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
-    mouse.y = ((event.clientY - rect.top) / rect.height) * 2 - 1;
+    mouse.x = (event.clientX - rect.left) * 1280 / Math.max(1, rect.width);
+    mouse.y = (event.clientY - rect.top) * 720 / Math.max(1, rect.height);
     mouse.active = true;
   };
-  const onDown = (event) => { onMove(event); mouse.down = true; pressed.add('confirm'); pressed.add('pulse'); };
-  const onUp = () => { mouse.down = false; };
-  window.addEventListener('keydown', (event) => onKey(event, true));
-  window.addEventListener('keyup', (event) => onKey(event, false));
-  canvas.addEventListener('mousemove', onMove);
-  canvas.addEventListener('mousedown', onDown);
-  window.addEventListener('mouseup', onUp);
+  canvas.addEventListener('mousemove', locate);
+  canvas.addEventListener('mousedown', (event) => { locate(event); mouse.down = true; mouse.clicked = true; pressed.add('confirm'); });
+  window.addEventListener('mouseup', () => { mouse.down = false; });
   canvas.addEventListener('mouseleave', () => { mouse.active = false; mouse.down = false; });
   return {
-    mouse,
-    takeActions() { const result = {}; for (const name of pressed) result[name] = true; pressed.clear(); return result; },
-    controls() {
-      const left = keys.has('KeyA') || keys.has('ArrowLeft');
-      const right = keys.has('KeyD') || keys.has('ArrowRight');
-      const up = keys.has('ArrowUp') || keys.has('KeyI');
-      const down = keys.has('ArrowDown') || keys.has('KeyK');
-      return {
-        steerX: (right ? 1 : 0) - (left ? 1 : 0),
-        steerY: (down ? 1 : 0) - (up ? 1 : 0),
-        throttleDelta: (keys.has('KeyW') || keys.has('ShiftLeft') || keys.has('ShiftRight') ? 1 : 0) - (keys.has('KeyS') || keys.has('ControlLeft') || keys.has('ControlRight') ? 1 : 0),
-        interact: keys.has('KeyE'), pulse: keys.has('Space') || mouse.down,
+    read() {
+      const controls = {
+        confirm: pressed.has('confirm'), pause: pressed.has('pause'), restart: pressed.has('restart'),
+        select: pressed.has('one') ? 0 : pressed.has('two') ? 1 : pressed.has('three') ? 2 : -1,
+        throttleUp: keys.has('KeyW') ? 1 : 0, throttleDown: keys.has('KeyS') ? 1 : 0,
+        pitch: (keys.has('ArrowDown') ? 1 : 0) - (keys.has('ArrowUp') ? 1 : 0),
+        roll: (keys.has('ArrowRight') || keys.has('KeyD') ? 1 : 0) - (keys.has('ArrowLeft') || keys.has('KeyA') ? 1 : 0),
+        interact: keys.has('KeyE'), pulse: pressed.has('pulse') || mouse.clicked,
         mouseX: mouse.x, mouseY: mouse.y, mouseActive: mouse.active
       };
+      pressed.clear(); mouse.clicked = false;
+      return controls;
     },
-    reset() { keys.clear(); pressed.clear(); mouse.down = false; mouse.active = false; }
+    reset() { keys.clear(); pressed.clear(); mouse.down = false; mouse.clicked = false; mouse.active = false; }
   };
 }

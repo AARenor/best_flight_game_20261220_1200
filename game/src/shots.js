@@ -1,64 +1,43 @@
 // Deterministic real-render states for the harness screenshot queries.
-import { MISSION_SECONDS, RUNWAY, SCREEN } from './config.js';
+import { RUNWAY, SCREEN } from './config.js';
+import { addNumber, addTracer, resetMission } from './mission.js';
 
-function effect(state, hostile, text, color) {
-  const p = state.plane, r = state.rival;
-  state.tracers.push({
-    from: hostile ? { x: r.x, y: r.y, z: r.z } : { x: p.x, y: p.y, z: p.z + 20 },
-    to: hostile ? { x: p.x, y: p.y, z: p.z + 20 } : { x: r.x, y: r.y, z: r.z },
-    life: 0.32, maxLife: 0.32, hostile
-  });
-  state.numbers.push({ x: hostile ? p.x + 30 : r.x, y: hostile ? p.y + 28 : r.y + 30, z: hostile ? p.z + 40 : r.z, text, color, life: 1.4, maxLife: 1.4 });
-}
-export function stageShot(name, world) {
-  world.reset();
-  const state = world.state;
-  const p = state.plane;
-  if (name === 'start') {
-    state.screen = SCREEN.TITLE;
-    Object.assign(p, { x: -70, y: 148, z: 30, speed: 84, throttle: 0.64, fuel: 92, hull: 96, cargo: 3, heading: -0.08, roll: -0.12, pitch: 0.03 });
-    state.rings[0].progress = 0.18;
-    state.rival.attackTimer = 0.35;
-    state.banner = 'RIDGE RELAY // THREE RELIEF PODS';
-    state.bannerSub = 'PAYLOAD CHANGES THE FLIGHT · CROSSWIND 12 KT · ORIGINAL VECTOR COURIER';
-    state.bannerTimer = 99;
+export function stageShot(shot, state) {
+  resetMission(state);
+  const p = state.plane; const r = state.rival;
+  if (shot === 'start') {
+    state.screen = SCREEN.TITLE; state.banner = 'HALCYON RUN'; state.bannerSub = 'CLOUDSEED RESCUE // THREE CONTRACTS'; state.bannerTimer = 99;
     return state;
   }
-  if (name === 'end') {
-    state.screen = SCREEN.WIN;
-    state.missionComplete = true;
-    state.landingReady = true;
-    state.rings.forEach((ring) => { ring.collected = true; ring.progress = 1; ring.dwell = 1; });
-    Object.assign(p, { x: 0, y: RUNWAY.y + 5, z: RUNWAY.z + 42, speed: 64, throttle: 0.18, fuel: 31, hull: 88, cargo: 0, heading: 0, roll: 0, pitch: -0.03 });
-    state.rival.disabled = true;
-    state.rival.hull = 0;
-    Object.assign(state, { elapsed: 72.4, timeLeft: MISSION_SECONDS - 72.4, score: 4860, landingGrade: 'A', banner: 'TOUCHDOWN // CONTRACT COMPLETE', bannerSub: 'RUNWAY 27 · GRADE A · 4,860 PTS', bannerTimer: 99 });
-    state.numbers.push({ x: 0, y: RUNWAY.y + 45, z: RUNWAY.z, text: 'TOUCHDOWN +1200', color: '#8df4df', life: 1.4, maxLife: 1.4 });
+  if (shot === 'play') {
+    state.screen = SCREEN.PLAY; state.elapsed = 28.4; state.timeLeft = 81.6; state.score = 500;
+    Object.assign(p, { x: -18, y: 190, z: 560, speed: 128, throttle: 0.72, fuel: 72, hull: 88, roll: -0.08, pitch: 0.04 });
+    state.rings[0].collected = true; state.beacons = 1; state.phase = 'beacons';
+    Object.assign(r, { x: 150, y: 232, z: 860, hull: 75, attackTimer: 0.35, active: true });
+    state.banner = 'BEACON 02 // THREAD THE GAP'; state.bannerSub = 'CROSSWIND 08 KT · 700 MS RIVAL CYCLE · MASS 74 KG'; state.bannerTimer = 99;
+    addNumber(state, { x: p.x + 30, y: p.y + 28, z: p.z + 40 }, '-6 HULL', '#ff6f61');
+    addNumber(state, r, '-25 DRONE', '#ffc56e');
+    addTracer(state, r, { x: p.x, y: p.y, z: p.z + 20 }, true);
     return state;
   }
-  const damage = name === 'damage';
-  state.screen = SCREEN.PLAY;
-  state.rings[0].collected = true;
-  state.rings[0].progress = 1;
-  p.cargo = damage ? 1 : 2;
-  if (damage) { state.rings[1].collected = true; state.rings[1].progress = 1; }
-  const target = state.rings[damage ? 2 : 1];
-  target.progress = damage ? 0.28 : 0.68;
-  target.dwell = target.progress * 0.55;
-  Object.assign(p, damage ?
-    { x: -86, y: 112, z: 1000, speed: 88, throttle: 0.42, fuel: 28, hull: 31, heading: -0.2, roll: -0.35, pitch: -0.08 } :
-    { x: 64, y: 148, z: 600, speed: 96, throttle: 0.72, fuel: 61, hull: 78, heading: 0.12, roll: 0.18, pitch: 0.02 });
-  Object.assign(state.rival, damage ?
-    { x: 160, y: 176, z: 1190, baseX: 160, hull: 40, attackTimer: 0.12, disabled: false, active: true } :
-    { x: 210, y: 184, z: 850, baseX: 210, hull: 64, attackTimer: 0.42, disabled: false, active: true });
-  Object.assign(state, {
-    elapsed: damage ? 46.2 : 28.4, timeLeft: MISSION_SECONDS - (damage ? 46.2 : 28.4),
-    score: damage ? 1000 : 500, hitFlash: damage ? 0.18 : 0, cameraShake: damage ? 0.12 : 0,
-    banner: damage ? 'HULL BREACH // R GEAR BENT' : 'RELIEF POD 02 // HOLD E TO DELIVER',
-    bannerSub: damage ? 'DAMAGE CHANGES HANDLING · 700 MS RIVAL CYCLE · MASS 18 KG' : 'CROSSWIND 12 KT · 700 MS RIVAL CYCLE · MASS 36 KG',
-    bannerTimer: 99
-  });
-  effect(state, true, damage ? '-9 HULL' : '-6 HULL', '#ff6f61');
-  if (!damage) effect(state, false, '-25 DRONE', '#ffc56e');
+  if (shot === 'damage') {
+    state.screen = SCREEN.PLAY; state.elapsed = 52.6; state.timeLeft = 57.4; state.score = 1000;
+    Object.assign(p, { x: 35, y: 145, z: 1130, speed: 104, throttle: 0.58, fuel: 51, hull: 63, roll: 0.14, pitch: -0.03, payload: 42 });
+    state.rings[0].collected = true; state.rings[1].collected = true; state.beacons = 2; state.phase = 'rescue'; state.rescueProgress = 0.65;
+    Object.assign(r, { x: 205, y: 178, z: 1370, hull: 50, attackTimer: 0.35, active: true });
+    state.banner = 'HULL BREACH // HOLD E TO WINCH'; state.bannerSub = 'DAMAGE CHANGES HANDLING · 700 MS RIVAL CYCLE · MASS 74 KG'; state.bannerTimer = 99; state.hitFlash = 0.18; state.cameraShake = 0.12;
+    addNumber(state, { x: p.x + 30, y: p.y + 28, z: p.z + 40 }, '-9 HULL', '#ff6f61');
+    addNumber(state, r, '-25 DRONE', '#ffc56e'); addTracer(state, r, { x: p.x, y: p.y, z: p.z + 20 }, true);
+    return state;
+  }
+  if (shot === 'end') {
+    state.screen = SCREEN.WIN; state.elapsed = 87.2; state.timeLeft = 22.8; state.score = 2850;
+    Object.assign(p, { x: 0, y: 28, z: RUNWAY.z + 82, speed: 82, throttle: 0.32, fuel: 38, hull: 63, roll: 0, pitch: 0, payload: 18 });
+    state.rings.forEach((ring) => { ring.collected = true; }); state.beacons = 3; state.rescued = true; state.rescueProgress = 1.4; state.phase = 'landing'; state.landingReady = true;
+    state.landing = { quality: 'GREASER', speed: 82, altitude: 28, roll: 0 }; state.winReason = 'RUNWAY 09 // GREASER';
+    state.banner = 'TOUCHDOWN // CONTRACT COMPLETE'; state.bannerSub = 'RUNWAY 09 // GREASER · PRESS R TO FLY AGAIN'; state.bannerTimer = 99;
+    return state;
+  }
+  state.screen = SCREEN.OVER; state.overReason = 'HULL FAILURE // RIVAL FIRE'; state.banner = 'SORTIE ENDED'; state.bannerSub = state.overReason; state.bannerTimer = 99;
   return state;
 }
