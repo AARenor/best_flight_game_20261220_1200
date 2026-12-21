@@ -16,22 +16,22 @@ function bar(ctx, x, y, w, value, color) {
   ctx.strokeStyle = 'rgba(255,255,255,0.18)'; ctx.strokeRect(x + 0.5, y + 0.5, w - 1, 7);
 }
 function phaseName(state) {
-  return state.phase === 'gates' ? '01  CANYON GATES' : state.phase === 'scan' ? '02  SOLAR RECON' : '03  RUNWAY 27';
+  return state.phase === 'gates' ? '01  ALPINE GATES' : state.phase === 'drop' ? '02  CARGO RECON' : '03  RUNWAY 09';
 }
 function objective(state) {
-  if (state.phase === 'gates') return 'THREAD THE NEXT SURVEY RING';
-  if (state.phase === 'scan') return 'LOW PASS · HOLD ARRAY CENTER';
+  if (state.phase === 'gates') return 'THREAD THE NEXT COURIER RING';
+  if (state.phase === 'drop') return 'LOW PASS · HOLD E TO WINCH';
   return 'GEAR DOWN · GENTLE TOUCHDOWN';
 }
 function missionPanel(ctx, state) {
   panel(ctx, 22, 20, 306, 116, PALETTE.cyan);
-  label(ctx, 'VESPER RUN  //  SORTIE 07', 38, 42, PALETTE.cream, 14);
+  label(ctx, 'NORTHSTAR POST  //  SORTIE 07', 38, 42, PALETTE.cream, 14);
   label(ctx, phaseName(state), 38, 64, PALETTE.amber, 12);
   label(ctx, objective(state), 38, 84, PALETTE.muted, 10);
   label(ctx, 'GATES', 38, 107, PALETTE.muted, 10); bar(ctx, 92, 99, 112, state.gatesCleared / 3 * 100, PALETTE.cyan);
   label(ctx, state.gatesCleared + ' / 3', 214, 107, PALETTE.cream, 10);
-  label(ctx, 'SCAN', 38, 125, PALETTE.muted, 10); bar(ctx, 92, 117, 112, state.photoProgress * 100, PALETTE.amber);
-  label(ctx, Math.round(state.photoProgress * 100) + '%', 214, 125, PALETTE.cream, 10);
+  label(ctx, 'DROP', 38, 125, PALETTE.muted, 10); bar(ctx, 92, 117, 112, state.dropProgress * 100, PALETTE.amber);
+  label(ctx, Math.round(state.dropProgress * 100) + '%', 214, 125, PALETTE.cream, 10);
   label(ctx, 'SCORE ' + String(state.score).padStart(5, '0'), 38, 151, PALETTE.cream, 12);
   label(ctx, 'T+' + state.elapsed.toFixed(1) + '  /  ' + Math.ceil(state.timeLeft) + ' S', 212, 151, PALETTE.muted, 10);
 }
@@ -56,13 +56,13 @@ function polygonMarker(ctx, x, y, color) {
 function aircraftPanel(ctx, state) {
   panel(ctx, 1000, 20, 258, 116, PALETTE.line);
   drawAircraftIcon(ctx, 1030, 53, 0.55, state.plane.hull);
-  label(ctx, 'KESTREL X-07', 1060, 42, PALETTE.cream, 13);
+  label(ctx, 'NORTHSTAR N-07', 1060, 42, PALETTE.cream, 13);
   label(ctx, state.cameraMode ? 'COCKPIT VIEW' : 'CHASE VIEW', 1060, 60, PALETTE.cyan, 10);
   label(ctx, 'HULL', 1018, 84, PALETTE.muted, 10); bar(ctx, 1060, 76, 174, state.plane.hull, state.plane.hull < 35 ? PALETTE.coral : PALETTE.cyan);
   label(ctx, Math.round(state.plane.hull) + '%', 1238, 84, PALETTE.cream, 9, 'right');
   label(ctx, 'FUEL', 1018, 105, PALETTE.muted, 10); bar(ctx, 1060, 97, 174, state.plane.fuel, PALETTE.amber);
   label(ctx, Math.round(state.plane.fuel) + '%', 1238, 105, PALETTE.cream, 9, 'right');
-  label(ctx, 'WIND 06 KT  ·  ' + (state.plane.gear ? 'GEAR DOWN' : 'GEAR UP'), 1018, 125, state.plane.gear ? PALETTE.cyan : PALETTE.muted, 9);
+  label(ctx, 'WIND ' + (state.wind >= 0 ? '+' : '') + state.wind.toFixed(1) + ' KT  ·  ' + (state.plane.gear ? 'GEAR DOWN' : 'GEAR UP'), 1018, 125, state.plane.gear ? PALETTE.cyan : PALETTE.muted, 9);
 }
 function gauge(ctx, x, y, r, title, value, display, color, kind = 'needle') {
   const glass = ctx.createRadialGradient(x - r * 0.35, y - r * 0.4, 2, x, y, r);
@@ -110,7 +110,7 @@ function speedAltitude(ctx, state) {
   label(ctx, String(Math.round(p.y * 15)).padStart(4, '0'), 1046, 642, PALETTE.cream, 40);
   label(ctx, 'FT', 1190, 640, PALETTE.cyan, 15);
   label(ctx, 'V/S ' + (p.verticalSpeed >= 0 ? '+' : '') + Math.round(p.verticalSpeed) + ' FPM', 1046, 670, PALETTE.muted, 10);
-  label(ctx, state.phase === 'landing' ? 'RUNWAY 27  ·  ' + (p.gear ? 'GEAR DOWN' : 'GEAR UP') : 'FIELD ELEV  240 FT', 1046, 690, state.phase === 'landing' ? PALETTE.amber : PALETTE.muted, 9);
+  label(ctx, state.phase === 'landing' ? 'RUNWAY 09  ·  ' + (p.gear ? 'GEAR DOWN' : 'GEAR UP') : 'FIELD ELEV  240 FT', 1046, 690, state.phase === 'landing' ? PALETTE.amber : PALETTE.muted, 9);
 }
 function banner(ctx, state) {
   if (state.messageTime <= 0 || state.screen === SCREEN.START || state.screen === SCREEN.WIN || state.screen === SCREEN.OVER) return;
@@ -125,9 +125,9 @@ function floaters(ctx, state) {
 function titleOverlay(ctx, state) {
   if (state.screen !== SCREEN.START) return;
   panel(ctx, 330, 108, 620, 142, PALETTE.amber);
-  label(ctx, 'V E S P E R   R U N', 640, 148, PALETTE.cream, 30, 'center');
-  label(ctx, 'A  C A N Y O N  S U R V E Y  F L I G H T', 640, 174, PALETTE.amber, 12, 'center');
-  label(ctx, '03 GATES   ·   SOLAR SCAN   ·   RUNWAY 27', 640, 202, PALETTE.cyan, 13, 'center');
+  label(ctx, 'N O R T H S T A R   P O S T', 640, 148, PALETTE.cream, 30, 'center');
+  label(ctx, 'A L P I N E   C O U R I E R   F L I G H T', 640, 174, PALETTE.amber, 12, 'center');
+  label(ctx, '03 GATES   ·   CARGO DROP   ·   RUNWAY 09', 640, 202, PALETTE.cyan, 13, 'center');
   label(ctx, 'MOUSE / ARROWS TO STEER   ·   W/S THROTTLE   ·   SPACE BRAKE', 640, 224, PALETTE.muted, 10, 'center');
   label(ctx, 'ENTER OR CLICK TO LAUNCH', 640, 244, PALETTE.cream, 12, 'center');
 }
@@ -138,7 +138,7 @@ function endOverlay(ctx, state) {
   label(ctx, won ? 'S O R T I E   C O M P L E T E' : 'S O R T I E   L O S T', 640, 148, won ? PALETTE.cream : PALETTE.coral, 25, 'center');
   label(ctx, state.reason, 640, 178, PALETTE.amber, 13, 'center');
   label(ctx, 'SCORE  ' + String(state.score).padStart(5, '0') + '   ·   TIME  ' + state.elapsed.toFixed(1) + ' S', 640, 204, PALETTE.cream, 14, 'center');
-  label(ctx, won ? 'CLEAN FLYING. FULL SURVEY. HOME SAFE.' : 'PRESS R TO FLY AGAIN', 640, 230, PALETTE.muted, 11, 'center');
+  label(ctx, won ? 'CLEAN FLYING. FULL COURIER. HOME SAFE.' : 'PRESS R TO FLY AGAIN', 640, 230, PALETTE.muted, 11, 'center');
 }
 export function drawHud(ctx, state, width, height) {
   missionPanel(ctx, state); aircraftPanel(ctx, state); headingTape(ctx, state);

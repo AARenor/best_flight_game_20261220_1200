@@ -19,7 +19,7 @@ let last = 0; let accumulator = 0;
 function announce(message) { status.textContent = message; }
 function launch() {
   audio.start(); startFlight(world); accumulator = 0;
-  announce('Vesper Run airborne. Fly the gates, scan the array, land on runway 27.');
+  announce('Northstar Post airborne. Fly waypoints, hold E at the depot, press F for decoy, land on runway 09.');
 }
 function handleGlobal(controls) {
   if (controls.restart) { launch(); return true; }
@@ -44,15 +44,16 @@ function frame(now) {
   } else accumulator = 0;
   audio.update(world.plane.throttle, world.plane.speed, world.screen === SCREEN.PLAY);
   renderer.draw(world);
-  if (world.screen === SCREEN.PLAY) announce('Flying Vesper Run. ' + flightStatus(world).phase + '.');
+  if (world.screen === SCREEN.PLAY) announce('Flying Northstar Post. ' + flightStatus(world).phase + '.');
   requestAnimationFrame(frame);
 }
-window.__vesperStatus = () => flightStatus(world);
-window.__vesper = { world, state: world, renderer, startFlight: launch, updateWorld: (controls) => updateWorld(world, controls, STEP) };
+window.__northstarStatus = () => flightStatus(world);
+window.__flightStatus = window.__northstarStatus;
+window.__northstar = { world, state: world, renderer, startFlight: launch, updateWorld: (controls) => updateWorld(world, controls, STEP) };
 if (shot) {
   stageShot(shot, world); renderer.draw(world);
   announce('Deterministic ' + shot + ' frame, seed ' + seed + '.');
   requestAnimationFrame(() => { renderer.draw(world); window.__shotReady = true; document.body.dataset.shotReady = 'true'; });
 } else {
-  renderer.draw(world); announce('Vesper Run ready. Press Enter or click to launch.'); requestAnimationFrame(frame);
+  renderer.draw(world); announce('Northstar Post ready. Press Enter or click to launch.'); requestAnimationFrame(frame);
 }

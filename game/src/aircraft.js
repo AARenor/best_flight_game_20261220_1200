@@ -13,8 +13,8 @@ function line(ctx, points, color, width = 1) {
 }
 export function drawAircraftIcon(ctx, x, y, scale = 1, hull = 100) {
   ctx.save(); ctx.translate(x, y); ctx.scale(scale, scale);
-  polygon(ctx, [[0,-30],[6,-10],[31,5],[31,12],[7,7],[5,25],[14,31],[12,35],[0,31],[-12,35],[-14,31],[-5,25],[-7,7],[-31,12],[-31,5],[-6,-10]], hull > 35 ? '#d9f4ed' : '#ff795f', '#071522', 1.5);
-  polygon(ctx, [[0,-23],[4,-5],[0,20],[-4,-5]], '#5bb8d8');
+  polygon(ctx, [[0,-30],[6,-10],[31,5],[31,12],[7,7],[5,25],[14,31],[12,35],[0,31],[-12,35],[-14,31],[-5,25],[-7,7],[-31,12],[-31,5],[-6,-10]], hull > 35 ? '#d9f4ed' : '#ff6b57', '#0b2437', 1.5);
+  polygon(ctx, [[0,-23],[4,-5],[0,20],[-4,-5]], '#4fb3d9');
   ctx.restore();
 }
 export function drawAircraft(ctx, state, width, height) {
@@ -39,8 +39,8 @@ export function drawAircraft(ctx, state, width, height) {
   polygon(ctx, [[0,-119],[13,-91],[18,-42],[22,8],[17,70],[10,105],[0,119],[-10,105],[-17,70],[-22,8],[-18,-42],[-13,-91]], body, '#381f2a', 2);
   polygon(ctx, [[0,-108],[7,-82],[5,-52],[-5,-52],[-7,-82]], '#fff9e8', '#b86b5d', 1);
   const glass = ctx.createLinearGradient(0, -62, 0, -5);
-  glass.addColorStop(0, '#b9f4ef'); glass.addColorStop(0.25, '#3d8ea8'); glass.addColorStop(0.7, '#102d4b'); glass.addColorStop(1, '#071522');
-  polygon(ctx, [[0,-67],[11,-45],[12,-12],[0,2],[-12,-12],[-11,-45]], glass, '#071522', 2);
+  glass.addColorStop(0, '#b9f4ef'); glass.addColorStop(0.25, '#3d8ea8'); glass.addColorStop(0.7, '#102d4b'); glass.addColorStop(1, '#0b2437');
+  polygon(ctx, [[0,-67],[11,-45],[12,-12],[0,2],[-12,-12],[-11,-45]], glass, '#0b2437', 2);
   line(ctx, [[0,-61],[0,-4]], 'rgba(210,255,247,0.65)', 1);
   line(ctx, [[-9,-39],[9,-39]], 'rgba(210,255,247,0.45)', 1);
   polygon(ctx, [[-12,67],[-46,83],[-48,94],[-10,86],[0,72]], '#d76c58', '#381f2a', 1.5);
@@ -48,17 +48,17 @@ export function drawAircraft(ctx, state, width, height) {
   polygon(ctx, [[-7,91],[-15,112],[0,105],[15,112],[7,91]], '#f5b97e', '#381f2a', 1.5);
   line(ctx, [[-14,12],[-14,62]], '#9b5c55', 1); line(ctx, [[14,12],[14,62]], '#9b5c55', 1);
   line(ctx, [[-8,78],[8,78]], '#fff0c9', 2);
-  ctx.fillStyle = '#17324a'; ctx.font = '700 8px monospace'; ctx.textAlign = 'center'; ctx.fillText('KESTREL 07', 0, 42);
-  ctx.fillStyle = '#ff795f'; ctx.beginPath(); ctx.arc(-151, 37, 4, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#71f0dc'; ctx.beginPath(); ctx.arc(151, 37, 4, 0, Math.PI * 2); ctx.fill();
-  if (Math.sin(state.elapsed * 5) > 0.2) { ctx.fillStyle = '#fff3d6'; ctx.beginPath(); ctx.arc(0, -117, 3, 0, Math.PI * 2); ctx.fill(); }
+  ctx.fillStyle = '#17324a'; ctx.font = '700 8px monospace'; ctx.textAlign = 'center'; ctx.fillText('NORTHSTAR 07', 0, 42);
+  ctx.fillStyle = '#ff6b57'; ctx.beginPath(); ctx.arc(-151, 37, 4, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#63f3d4'; ctx.beginPath(); ctx.arc(151, 37, 4, 0, Math.PI * 2); ctx.fill();
+  if (Math.sin(state.elapsed * 5) > 0.2) { ctx.fillStyle = '#f4fbff'; ctx.beginPath(); ctx.arc(0, -117, 3, 0, Math.PI * 2); ctx.fill(); }
   if (p.gear || p.y < 22) {
     line(ctx, [[-25,48],[-34,91]], '#172b3b', 4); line(ctx, [[25,48],[34,91]], '#172b3b', 4); line(ctx, [[0,72],[0,105]], '#172b3b', 4);
-    ctx.fillStyle = '#071522'; for (const gx of [-34, 34, 0]) { ctx.beginPath(); ctx.ellipse(gx, 94, 9, 5, 0, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = '#d9f4ed'; ctx.lineWidth = 2; ctx.stroke(); }
+    ctx.fillStyle = '#0b2437'; for (const gx of [-34, 34, 0]) { ctx.beginPath(); ctx.ellipse(gx, 94, 9, 5, 0, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = '#d9f4ed'; ctx.lineWidth = 2; ctx.stroke(); }
   }
   ctx.restore();
   ctx.fillStyle = 'rgba(255,243,214,0.82)'; ctx.font = '700 11px monospace'; ctx.textAlign = 'center';
-  ctx.fillText('KESTREL X-07  //  SURVEY FLIGHT', x, y + 157);
+  ctx.fillText('NORTHSTAR N-07  //  COURIER FLIGHT', x, y + 157);
 }
 export function drawCockpitFrame(ctx, width, height) {
   const gradient = ctx.createLinearGradient(0, height * 0.7, 0, height);
@@ -66,6 +66,6 @@ export function drawCockpitFrame(ctx, width, height) {
   ctx.fillStyle = gradient; ctx.fillRect(0, height * 0.78, width, height * 0.22);
   ctx.strokeStyle = '#233e50'; ctx.lineWidth = 20;
   ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(170, height * 0.42); ctx.moveTo(width, 0); ctx.lineTo(width - 170, height * 0.42); ctx.stroke();
-  ctx.strokeStyle = '#e7a75d'; ctx.lineWidth = 2;
+  ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 2;
   ctx.beginPath(); ctx.moveTo(170, height * 0.42); ctx.lineTo(width - 170, height * 0.42); ctx.stroke();
 }

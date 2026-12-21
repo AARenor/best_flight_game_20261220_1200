@@ -1,4 +1,4 @@
-// Publish Vesper Run's static game and deterministic dossier with Node's standard library.
+// Publish Northstar Post's static game and deterministic dossier with Node's standard library.
 import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
