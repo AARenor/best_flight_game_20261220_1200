@@ -4,7 +4,7 @@
 [![rank](https://make.fun/badge/best-flight-game-20261220-1200/AARenor/best_flight_game_20261220_1200/rank.svg)](https://make.fun/bounty/best-flight-game-20261220-1200/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-flight-game-20261220-1200)
 [![reward](https://make.fun/badge/best-flight-game-20261220-1200/AARenor/best_flight_game_20261220_1200/reward.svg)](https://make.fun/bounty/best-flight-game-20261220-1200?utm_source=github&utm_medium=readme&utm_campaign=best-flight-game-20261220-1200)
 
-Northstar Post is an original offline alpine courier game with three waypoint goals, a hold-to-winch cargo pass, crosswind, a paced rival drone, and graded runway landings. It was built as modular JavaScript with seeded terrain, keyboard and mouse controls, synthesized audio, and deterministic browser-captured mission frames.
+Emberwing is an original offline caldera rescue game with two risk routes, three rescue rings, a hold-to-winch survivor pickup, crosswind, a paced ash warden, and graded runway landings. It was built as modular JavaScript with seeded volcanic terrain, keyboard and mouse controls, synthesized audio, and deterministic browser-captured mission frames.
 
 ## Run it
 

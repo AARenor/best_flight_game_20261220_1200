@@ -1,9 +1,8 @@
-// Publish Northstar Post's static game and deterministic dossier with Node's standard library.
+// Publish Emberwing's static game and deterministic dossier with Node's standard library.
 import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildDossier } from './vendor/makefun-game.ts';
-
 const sourceRoot = dirname(fileURLToPath(import.meta.url));
 const destinationRoot = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 const publicationLimits = {
@@ -13,7 +12,6 @@ const publicationLimits = {
   game_max_bytes: 50331648,
   game_path_max_bytes: 1000,
 };
-
 mkdirSync(destinationRoot, { recursive: true });
 cpSync(join(sourceRoot, 'game'), join(destinationRoot, 'game'), { recursive: true });
 mkdirSync(join(destinationRoot, 'screenshots'), { recursive: true });

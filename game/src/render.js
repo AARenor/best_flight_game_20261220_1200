@@ -5,9 +5,9 @@ import { drawEffects, drawLandscape, drawSky, drawTargets } from './terrain.js';
 import { drawHud } from './hud.js';
 import { drawRival } from './rivals.js';
 import { drawWeather } from './weather.js';
-
 export function createRenderer(canvas) {
   const ctx = canvas.getContext('2d');
+  ctx.imageSmoothingEnabled = true;
   return { draw(state) {
     ctx.clearRect(0, 0, WIDTH, HEIGHT);
     const camera = createCamera(state, WIDTH, HEIGHT);

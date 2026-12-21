@@ -1,6 +1,6 @@
 [
   {"name":"1-play.jpg","query":"?shot=play&seed=11"},
   {"name":"2-start.jpg","query":"?shot=start&seed=11"},
-  {"name":"3-drop.jpg","query":"?shot=drop&seed=11"},
+  {"name":"3-rescue.jpg","query":"?shot=rescue&seed=11"},
   {"name":"4-end.jpg","query":"?shot=end&seed=11"}
 ]

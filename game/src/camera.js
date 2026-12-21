@@ -22,8 +22,7 @@ export function project(camera, point) {
   };
 }
 export function projectedLine(camera, a, b) {
-  const pa = project(camera, a);
-  const pb = project(camera, b);
+  const pa = project(camera, a); const pb = project(camera, b);
   return pa && pb ? { a: pa, b: pb } : null;
 }
 export function visibleScale(camera, point) {
